@@ -2,6 +2,7 @@ package jsonlogic
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
 )
@@ -18,6 +19,30 @@ func toString(value any) string {
 		return ""
 	}
 	return value.(string)
+}
+
+// toJSString converts a value to a string like String() in JavaScript does.
+// Unlike toString, null becomes "null".
+func toJSString(value any) string {
+	switch v := value.(type) {
+	case nil:
+		return "null"
+	case bool:
+		return strconv.FormatBool(v)
+	case []any:
+		// Like Array.prototype.join: items are joined with commas and null
+		// items become empty strings.
+		items := make([]string, len(v))
+		for i, item := range v {
+			if item != nil {
+				items[i] = toJSString(item)
+			}
+		}
+		return strings.Join(items, ",")
+	case map[string]any:
+		return "[object Object]"
+	}
+	return toString(value)
 }
 
 func isPrimitive(obj any) bool {
