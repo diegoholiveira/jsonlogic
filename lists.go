@@ -175,7 +175,7 @@ func _in(values, data any) any {
 	}
 
 	if bs, ok := b.(string); ok {
-		return strings.Contains(bs, a.(string))
+		return strings.Contains(bs, toJSString(a))
 	}
 
 	bSlice, ok := b.([]any)

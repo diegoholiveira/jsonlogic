@@ -200,3 +200,37 @@ func TestReduceRejectsNonScalarInitialValueFromData(t *testing.T) {
 		})
 	}
 }
+
+func TestInStringConvertsTheValueToString(t *testing.T) {
+	// Expected values match json-logic-js, where "in" uses String.prototype.indexOf
+	// and so turns the value into a string first.
+	data := json.RawMessage(`{"code": 200, "vip": true}`)
+
+	cases := []struct {
+		name     string
+		rule     string
+		expected string
+	}{
+		{"string", `{"in": ["Spring", "Springfield"]}`, `true`},
+		{"number found", `{"in": [1, "123"]}`, `true`},
+		{"number not found", `{"in": [5, "123"]}`, `false`},
+		{"decimal number", `{"in": [1.5, "a1.5b"]}`, `true`},
+		{"number from data", `{"in": [{"var": "code"}, "100,200,300"]}`, `true`},
+		{"true", `{"in": [true, "it is true"]}`, `true`},
+		{"false", `{"in": [false, "abc"]}`, `false`},
+		{"null", `{"in": [null, "abc"]}`, `false`},
+		{"missing value", `{"in": [{"var": "country"}, "US CA"]}`, `false`},
+		{"missing value in or", `{"or": [{"in": [{"var": "country"}, "US CA"]}, {"var": "vip"}]}`, `true`},
+		{"array", `{"in": [[1, 2], "x1,2y"]}`, `true`},
+		{"array with null", `{"in": [[1, null, "a"], "1,,a"]}`, `true`},
+		{"object", `{"in": [{"var": ""}, "[object Object]"]}`, `true`},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tc.rule), data)
+			assert.NoError(t, err)
+			assert.JSONEq(t, tc.expected, string(output))
+		})
+	}
+}
