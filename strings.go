@@ -1,6 +1,9 @@
 package jsonlogic
 
-import "strings"
+import (
+	"math"
+	"strings"
+)
 
 func substr(values, data any) any {
 	values = parseValues(values, data)
@@ -11,25 +14,30 @@ func substr(values, data any) any {
 
 	// Same as String.prototype.substr in json-logic-js: a negative start
 	// counts from the end (clamped to 0) and a start past the end gives "".
-	from := int(toNumber(parsed[1]))
-	if from < 0 {
-		from += length
-		if from < 0 {
-			from = 0
-		}
+	// Bound the floating-point inputs before converting them to indexes.
+	start := math.Trunc(toNumber(parsed[1]))
+	if start >= float64(length) {
+		return ""
 	}
-	if from > length {
-		from = length
+	from := 0
+	if start > -float64(length) {
+		from = int(start)
+		if from < 0 {
+			from += length
+		}
 	}
 
 	to := length
 	if len(parsed) == 3 {
-		n := int(toNumber(parsed[2]))
-		if n < 0 {
+		n := math.Trunc(toNumber(parsed[2]))
+		switch {
+		case math.IsNaN(n), n <= -float64(length-from):
+			return ""
+		case n < 0:
 			// a negative length drops that many characters from the end
-			to = length + n
-		} else if n < length-from {
-			to = from + n
+			to = length + int(n)
+		case n < float64(length-from):
+			to = from + int(n)
 		}
 	}
 
