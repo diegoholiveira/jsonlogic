@@ -91,6 +91,12 @@ func TestSubstr(t *testing.T) {
 		{`{"substr": ["jsonlogic", 0, -10]}`, `""`},
 		{`{"substr": ["", 0, -1]}`, `""`},
 		{`{"substr": ["héllo", 1, -1]}`, `"éll"`},
+		{`{"substr": ["jsonlogic", 1e20]}`, `""`},
+		{`{"substr": ["jsonlogic", -1e20, 2]}`, `"js"`},
+		{`{"substr": ["jsonlogic", 4, 1e20]}`, `"logic"`},
+		{`{"substr": ["jsonlogic", 4, -1e20]}`, `""`},
+		{`{"substr": ["jsonlogic", "not a number", 2]}`, `"js"`},
+		{`{"substr": ["jsonlogic", 4, "not a number"]}`, `""`},
 	}
 
 	for _, tc := range testCases {
