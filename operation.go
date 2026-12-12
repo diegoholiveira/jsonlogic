@@ -2,6 +2,7 @@ package jsonlogic
 
 import (
 	"fmt"
+	"reflect"
 	"sync"
 	"sync/atomic"
 
@@ -123,6 +124,11 @@ func init() {
 	builtin["contains_all"] = func(v, d any) any { return containsAll(parseValues(v, d)) }
 	builtin["contains_any"] = func(v, d any) any { return containsAny(parseValues(v, d)) }
 	builtin["contains_none"] = func(v, d any) any { return containsNone(parseValues(v, d)) }
+
+	builtinCode = make(map[string]uintptr, len(builtin))
+	for name, fn := range builtin {
+		builtinCode[name] = reflect.ValueOf(fn).Pointer()
+	}
 
 	operators.Store(builtin)
 }
