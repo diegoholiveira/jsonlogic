@@ -200,7 +200,9 @@ func (l *linker) call(operator string, values any, pos position) any {
 	}
 
 	if operator == "var" {
-		s, isString := c.values.(string)
+		// Like bindVars, look at the path in the rule: a path that a call computes reads the outer data, even when
+		// linking replaced the call with its result.
+		s, isString := values.(string)
 		c.bindable = !isString || (s != "" && !strings.HasPrefix(s, "."))
 		if builtin {
 			c.path, c.hasPath = varPath(c.values)
