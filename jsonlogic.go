@@ -282,10 +282,12 @@ type Rule struct {
 // Lists of strings in "in" are indexed, which makes large ones much faster but uses extra memory. The arguments of
 // "filter", "map", "reduce", "all", "some", "none" and custom operators are not optimized.
 func Prepare(rule any) (*Rule, error) {
-	if err := scanForUnsupportedTypes(rule); err != nil {
-		return nil, err
+	o := optimizer{copy: true}
+	logic := o.optimize(rule)
+	if o.err != nil {
+		return nil, o.err
 	}
-	return &Rule{logic: optimize(deepCopyAny(rule))}, nil
+	return &Rule{logic: logic}, nil
 }
 
 // Apply works like ApplyInterface but only checks data, since the rule was checked by Prepare.
