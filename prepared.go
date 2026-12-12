@@ -40,43 +40,69 @@ func (s *stringSet) contains(item string) bool {
 // that are always evaluated: anything that can be returned or inspected as plain data,
 // such as a map with many keys or the arguments of "filter", must stay as it is.
 func optimize(rule any) any {
+	var o optimizer
+	return o.optimize(rule)
+}
+
+// optimizer implements optimize. With copy, it returns a copy of the rule, which does not share memory with its
+// input, and err is the first unsupported type it found: Prepare checks, copies and optimizes a rule in one walk.
+type optimizer struct {
+	copy bool
+	err  error
+}
+
+func (o *optimizer) optimize(rule any) any {
 	switch r := rule.(type) {
 	case map[string]any:
 		if len(r) != 1 {
-			return rule
+			return o.data(rule)
 		}
 		for operator, values := range r {
-			return &node{operator: operator, values: optimizeValues(operator, values)}
+			return &node{operator: operator, values: o.optimizeValues(operator, values)}
 		}
 	case []any:
 		out := make([]any, len(r))
 		for i, value := range r {
-			out[i] = optimize(value)
+			out[i] = o.optimize(value)
 		}
 		return out
 	}
 
-	return rule
+	return o.data(rule)
+}
+
+// data returns a value that optimize leaves as it is.
+func (o *optimizer) data(value any) any {
+	if !o.copy {
+		return value
+	}
+	if err := scanForUnsupportedTypes(value); err != nil && o.err == nil {
+		o.err = err
+	}
+	return deepCopyAny(value)
 }
 
 // optimizeValues optimizes the arguments of an operator, if that is safe. Every operator
 // listed here must only use its arguments through parseValues, so that it never sees a
 // node or a stringSet. AddOperator does the same for the operators it replaces. The
 // arguments of custom operators are left alone out of caution.
-func optimizeValues(operator string, values any) any {
+func (o *optimizer) optimizeValues(operator string, values any) any {
 	list, isList := values.([]any)
 
 	switch operator {
 	case "and", "or", "if", "?:":
 		// These require a list, and report the type of any other value.
 		if !isList {
-			return values
+			return o.data(values)
 		}
 	case "in":
 		// _in is the only operator that receives a stringSet.
 		if isList && len(list) == 2 {
 			if set, ok := newStringSet(list[1]); ok {
-				return []any{optimize(list[0]), set}
+				if o.copy {
+					set.list = append([]any(nil), set.list...)
+				}
+				return []any{o.optimize(list[0]), set}
 			}
 		}
 	case "!", "!!", "==", "!=", "===", "!==", "<", "<=", ">", ">=",
@@ -84,8 +110,8 @@ func optimizeValues(operator string, values any) any {
 		"var", "missing", "missing_some", "set", "cat", "substr", "merge",
 		"contains_all", "contains_any", "contains_none":
 	default:
-		return values
+		return o.data(values)
 	}
 
-	return optimize(values)
+	return o.optimize(values)
 }

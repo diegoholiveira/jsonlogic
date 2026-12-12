@@ -17,6 +17,14 @@ func (e ErrReduceDataType) Error() string {
 	return fmt.Sprintf("The type \"%s\" is not supported", e.dataType)
 }
 
+// typeInRule returns the type of a value as it is in the JSON of the rule.
+func typeInRule(value any) string {
+	if _, ok := value.(*call); ok {
+		return fmt.Sprintf("%T", map[string]any{})
+	}
+	return fmt.Sprintf("%T", unwrapLiteral(value))
+}
+
 func extractSubject(parsed []any, data any) any {
 	switch v := parsed[0].(type) {
 	case literal:
@@ -28,6 +36,8 @@ func extractSubject(parsed []any, data any) any {
 		return copyContainers(v)
 	case map[string]any:
 		return apply(v, data)
+	case *call:
+		return v.eval(data)
 	}
 
 	return nil
@@ -127,7 +137,7 @@ func reduce(values, data any) any {
 			valueType = "string"
 		default:
 			panic(ErrReduceDataType{
-				dataType: fmt.Sprintf("%T", unwrapLiteral(parsed[2])),
+				dataType: typeInRule(parsed[2]),
 			})
 		}
 	}

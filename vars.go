@@ -33,6 +33,9 @@ func bindVars(values, data any) any {
 }
 
 func resolveVars(values, data any, bind bool) any {
+	if c, ok := values.(*call); ok && bind {
+		return c.bind(data)
+	}
 	if m, ok := values.(map[string]any); ok {
 		if len(m) == 0 {
 			return m

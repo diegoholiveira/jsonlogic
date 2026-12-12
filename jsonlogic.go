@@ -26,7 +26,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"reflect"
 	"strings"
+	"sync/atomic"
 )
 
 // Apply reads a rule and data from `io.Reader`, applies the rule to the data
@@ -142,6 +144,10 @@ func applyInterfaceUnguarded(rule, data any) (output any, err error) {
 		}
 	}()
 
+	if c, ok := rule.(*call); ok {
+		return c.eval(data), err
+	}
+
 	if n, ok := rule.(*node); ok {
 		return operation(n.operator, n.values, data), err
 	}
@@ -224,6 +230,8 @@ func parseValues(values, data any) any {
 	switch v := values.(type) {
 	case nil, bool, float64, string:
 		return values
+	case *call:
+		return v.eval(data)
 	case *node:
 		return operation(v.operator, v.values, data)
 	case map[string]any:
@@ -253,6 +261,9 @@ func apply(rules, data any) any {
 	if l, ok := rules.(literal); ok {
 		return l.value
 	}
+	if c, ok := rules.(*call); ok {
+		return c.eval(data)
+	}
 
 	ruleMap := rules.(map[string]any)
 
@@ -273,19 +284,38 @@ func apply(rules, data any) any {
 // It is safe for concurrent use.
 type Rule struct {
 	logic any
+	// program holds the *program linked to the registered operators.
+	program atomic.Value
+}
+
+// program is a rule linked to a map of operators.
+type program struct {
+	operators map[string]OperatorFn
+	root      any
 }
 
 // Prepare checks the rule for unsupported types and copies it into a form that is faster to evaluate. Later changes to
 // the input do not affect the Rule.
 //
 // Preparing costs more than applying the rule once, so it pays off when the rule is applied more than a few times.
-// Lists of strings in "in" are indexed, which makes large ones much faster but uses extra memory. The arguments of
-// "filter", "map", "reduce", "all", "some", "none" and custom operators are not optimized.
+// The parts of the rule that do not depend on data are computed once, var paths are parsed once, and lists of strings
+// in "in" are indexed, which makes large ones much faster but uses extra memory.
 func Prepare(rule any) (*Rule, error) {
-	if err := scanForUnsupportedTypes(rule); err != nil {
-		return nil, err
+	o := optimizer{copy: true}
+	logic := o.optimize(rule)
+	if o.err != nil {
+		return nil, o.err
 	}
-	return &Rule{logic: optimize(deepCopyAny(rule))}, nil
+	r := &Rule{logic: logic}
+	r.link(operators.Load().(map[string]OperatorFn))
+	return r, nil
+}
+
+func (r *Rule) link(operators map[string]OperatorFn) *program {
+	l := linker{operators: operators}
+	p := &program{operators: operators, root: l.link(r.logic, evaluated)}
+	r.program.Store(p)
+	return p
 }
 
 // Apply works like ApplyInterface but only checks data, since the rule was checked by Prepare.
@@ -294,5 +324,13 @@ func (r *Rule) Apply(data any) (any, error) {
 	if err := scanForUnsupportedTypes(data); err != nil {
 		return nil, err
 	}
-	return applyInterfaceUnguarded(r.logic, data)
+
+	// AddOperator replaces the map of operators, so the rule is linked again when it changed.
+	current := operators.Load().(map[string]OperatorFn)
+	p, _ := r.program.Load().(*program)
+	if p == nil || reflect.ValueOf(p.operators).Pointer() != reflect.ValueOf(current).Pointer() {
+		p = r.link(current)
+	}
+
+	return applyInterfaceUnguarded(p.root, data)
 }
