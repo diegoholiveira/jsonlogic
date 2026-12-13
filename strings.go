@@ -9,7 +9,7 @@ func substr(values, data any) any {
 	values = parseValues(values, data)
 	parsed := values.([]any)
 
-	runes := []rune(toString(parsed[0]))
+	runes := []rune(toText(parsed[0]))
 	length := len(runes)
 
 	// Same as String.prototype.substr in json-logic-js: a negative start
@@ -50,25 +50,33 @@ func substr(values, data any) any {
 
 func concat(values, data any) any {
 	values = parseValues(values, data)
-	if _, ok := values.(string); ok {
-		return values
+	inputSlice, ok := values.([]any)
+	if !ok {
+		return toText(values)
 	}
-
-	inputSlice := values.([]any)
 
 	if len(inputSlice) == 0 {
 		return ""
 	}
 
 	if len(inputSlice) == 1 {
-		return toString(inputSlice[0])
+		return toText(inputSlice[0])
 	}
 
 	var s strings.Builder
 
 	for _, text := range inputSlice {
-		s.WriteString(toString(text))
+		s.WriteString(toText(text))
 	}
 
 	return s.String()
+}
+
+// toText converts an operand to a string like toJSString does, but null becomes
+// an empty string, like Array.prototype.join does in json-logic-js.
+func toText(value any) string {
+	if value == nil {
+		return ""
+	}
+	return toJSString(value)
 }
