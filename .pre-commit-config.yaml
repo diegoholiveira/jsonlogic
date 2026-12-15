@@ -1,0 +1,20 @@
+# Git hooks for this repository, run before each push. Set up with: pre-commit install
+# The hooks run the same checks as the vxc job in .github/workflows/lint.yml,
+# which shows how to install vxlint and vxfmt.
+minimum_pre_commit_version: 3.2.0 # first version with the pre-push stage name
+default_install_hook_types: [pre-push]
+default_stages: [pre-push]
+repos:
+  - repo: local
+    hooks:
+      - id: vxfmt
+        name: vxfmt (formatting)
+        entry: vxfmt -check
+        language: system
+        types: [go]
+      - id: vxlint
+        name: vxlint (lint)
+        entry: vxlint -full-parse
+        language: system
+        types: [go]
+        pass_filenames: false
