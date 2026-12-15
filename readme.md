@@ -216,6 +216,8 @@ This library follows [json-logic-js](https://github.com/jwadhams/json-logic-js),
 | `>` and `>=` with three operands | Between, like `<` and `<=` | Ignore the third |
 | Results that are not a number | An error when the result is JSON | `null` |
 | An empty list compared with itself, like `{"==": [{"var": "l"}, {"var": "l"}]}` with `{"l": []}` | Different, since Go cannot tell empty lists apart | Equal |
+| `missing_some` with a single key instead of a list, like `{"missing_some": [1, "name"]}` | The same as a list with that key | Counts the characters of the key as if they were keys |
+| A `var` whose path is computed and gives an empty list | The whole data | `null` |
 | `substr` and the length of a string | Count Unicode characters | Count UTF-16 units |
 
 > ⚠️ **Warning**: When an item does not have the key, `{"var": "active"}` inside `filter`, `all`, `some` or `none` reads `active` from the outer data. Write `{"var": ".active"}` to read only the item. When both have the key, the outer value cannot be read there, so give it another name.
