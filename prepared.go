@@ -68,7 +68,7 @@ func optimizeValues(operator string, values any) any {
 
 	switch operator {
 	case "and", "or", "if", "?:":
-		// These require a list, and report the type of any other value.
+		// A single argument without a list is rare, so it is not optimized.
 		if !isList {
 			return values
 		}

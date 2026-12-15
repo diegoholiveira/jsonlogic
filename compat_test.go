@@ -173,3 +173,15 @@ func TestComparisonsIgnoreTheFourthOperandLikeJS(t *testing.T) {
 		{`{"<=": [1, 5, 3, 9]}`, `{}`, `false`},
 	})
 }
+
+func TestLogicOperatorsWithoutAListLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"and": {"var": "x"}}`, `{"x": 1}`, `1`},
+		{`{"and": {"var": "x"}}`, `{"x": [1, 2]}`, `[1, 2]`},
+		{`{"or": {"var": "x"}}`, `{}`, `null`},
+		{`{"or": "a"}`, `{}`, `"a"`},
+		{`{"if": {"var": "x"}}`, `{"x": "yes"}`, `"yes"`},
+		{`{"?:": {"==": [1, 1]}}`, `{}`, `true`},
+		{`{"filter": [{"var": "l"}, {"and": {"var": ""}}]}`, `{"l": [0, 1]}`, `[1]`},
+	})
+}
