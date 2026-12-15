@@ -174,3 +174,28 @@ func TestLessOrEqualConvertsNullToZero(t *testing.T) {
 		})
 	}
 }
+
+func TestNumericStringsWithWhitespace(t *testing.T) {
+	// Number(" 5") is 5 in JavaScript: whitespace around a number is ignored.
+	cases := []struct {
+		rule     string
+		data     string
+		expected string
+	}{
+		{`{"==": [{"var": "qty"}, 5]}`, `{"qty": " 5"}`, `true`},
+		{`{"!=": [{"var": "qty"}, 5]}`, `{"qty": "5\n"}`, `false`},
+		{`{"<": [{"var": "qty"}, 10]}`, `{"qty": "5 "}`, `true`},
+		{`{">=": [{"var": "qty"}, 5]}`, `{"qty": "\t5"}`, `true`},
+		{`{"<": [0, {"var": "qty"}, 10]}`, `{"qty": " 5 "}`, `true`},
+		{`{"-": [{"var": "qty"}, 1]}`, `{"qty": " 1.5 "}`, `0.5`},
+		{`{"==": [{"var": "qty"}, 15]}`, `{"qty": "1 5"}`, `false`},
+	}
+
+	for _, tt := range cases {
+		t.Run(tt.rule+" "+tt.data, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tt.rule), json.RawMessage(tt.data))
+			assert.NoError(t, err)
+			assert.JSONEq(t, tt.expected, string(output))
+		})
+	}
+}
