@@ -154,3 +154,14 @@ func TestMissingOperandsLikeJS(t *testing.T) {
 		{`{"substr": []}`, `{}`, `"undefined"`},
 	})
 }
+
+func TestMinAndMaxWithInvalidNumbersLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"max": [1, "abc"]}`, `{}`, notANumber},
+		{`{"max": ["abc", 1]}`, `{}`, notANumber},
+		{`{"min": [1, {"var": "x"}, 2]}`, `{"x": "5a"}`, notANumber},
+		{`{">": [{"max": [10, "abc"]}, 5]}`, `{}`, `false`},
+		{`{">": [{"max": [{"/": [1, 0]}, "abc"]}, 5]}`, `{}`, `false`},
+		{`{"max": [1, "3", null]}`, `{}`, `3`},
+	})
+}

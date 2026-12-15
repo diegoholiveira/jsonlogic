@@ -102,10 +102,11 @@ func max(values, data any) any {
 		return nil
 	}
 
+	// NaN is neither smaller nor bigger than any number, so it stays once it is found.
 	bigger := toNumber(parsed[0])
 
 	for i := 1; i < size; i++ {
-		if n := toNumber(parsed[i]); n > bigger {
+		if n := toNumber(parsed[i]); n > bigger || math.IsNaN(n) {
 			bigger = n
 		}
 	}
@@ -121,10 +122,11 @@ func min(values, data any) any {
 		return nil
 	}
 
+	// NaN is neither smaller nor bigger than any number, so it stays once it is found.
 	smallest := toNumber(parsed[0])
 
 	for i := 1; i < size; i++ {
-		if n := toNumber(parsed[i]); smallest > n {
+		if n := toNumber(parsed[i]); smallest > n || math.IsNaN(n) {
 			smallest = n
 		}
 	}
