@@ -284,3 +284,16 @@ func TestVarInAConditionReadsTheItemLikeJS(t *testing.T) {
 		{`{"none": [{"var": "l"}, {"var": []}]}`, `{"l": [0]}`, `true`},
 	})
 }
+
+func TestVarDefaultLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"var": ["x", "default"]}`, `{"x": null}`, `null`},
+		{`{"var": ["x.y", "default"]}`, `{"x": {"y": null}}`, `null`},
+		{`{"var": ["x.y", "default"]}`, `{"x": null}`, `"default"`},
+		{`{"var": ["l.0", "default"]}`, `{"l": [null]}`, `null`},
+		{`{"var": ["l.1", "default"]}`, `{"l": [null]}`, `"default"`},
+		{`{"var": ["y", "default"]}`, `{"x": null}`, `"default"`},
+		{`{"var": ["y", "default", "ignored"]}`, `{}`, `"default"`},
+		{`{"var": ["y", "default"]}`, `null`, `"default"`},
+	})
+}

@@ -126,7 +126,7 @@ func lookupVar(values, data any) any {
 			return data
 		}
 
-		if len(v) == 2 {
+		if len(v) > 1 {
 			_default = v[1]
 		}
 
@@ -153,7 +153,11 @@ func lookupVar(values, data any) any {
 		}
 
 		if mm, ok := _value.(map[string]any); ok {
-			_value = mm[part]
+			value, found := mm[part]
+			if !found {
+				return _default
+			}
+			_value = value
 		} else if sv, ok := _value.([]any); ok {
 			f, err := strconv.ParseFloat(part, 64)
 			if err != nil {
@@ -165,10 +169,6 @@ func lookupVar(values, data any) any {
 			}
 			_value = sv[pos]
 		} else {
-			return _default
-		}
-
-		if _value == nil {
 			return _default
 		}
 	}
