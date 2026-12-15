@@ -311,3 +311,19 @@ func TestVarPathThatIsNotAStringLikeJS(t *testing.T) {
 		{`{"map": [{"var": "l"}, {"var": null}]}`, `{"l": [{"a": 1}]}`, `[{"a": 1}]`},
 	})
 }
+
+func TestVarInListsAndStringsLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"var": "l.length"}`, `{"l": [1, 2, 3]}`, `3`},
+		{`{"var": "s.length"}`, `{"s": "abc"}`, `3`},
+		{`{"filter": [{"var": "l"}, {">": [{"var": "length"}, 1]}]}`, `{"l": ["a", "bc"]}`, `["bc"]`},
+		{`{"var": "length"}`, `{"length": 5}`, `5`},
+		{`{"var": "o.length"}`, `{"o": {}}`, `null`},
+		{`{"var": "s.1"}`, `{"s": "abc"}`, `"b"`},
+		{`{"var": ["s.3", "default"]}`, `{"s": "abc"}`, `"default"`},
+		{`{"var": 0}`, `"abc"`, `"a"`},
+		{`{"var": "l.01"}`, `{"l": [1, 2]}`, `null`},
+		{`{"var": ["l.1e0", "default"]}`, `{"l": [1, 2]}`, `"default"`},
+		{`{"var": "l.-1"}`, `{"l": [1, 2]}`, `null`},
+	})
+}

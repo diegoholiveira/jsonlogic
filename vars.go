@@ -147,28 +147,45 @@ func lookupVar(values, data any) any {
 			continue
 		}
 
-		if mm, ok := _value.(map[string]any); ok {
-			value, found := mm[part]
-			if !found {
-				return _default
-			}
-			_value = value
-		} else if sv, ok := _value.([]any); ok {
-			f, err := strconv.ParseFloat(part, 64)
-			if err != nil {
-				return _default
-			}
-			pos := int(f)
-			if pos < 0 || pos >= len(sv) {
-				return _default
-			}
-			_value = sv[pos]
-		} else {
+		var found bool
+		if _value, found = property(_value, part); !found {
 			return _default
 		}
 	}
 
 	return _value
+}
+
+// property returns the property of a value with the given name, like value[name] in
+// JavaScript. The characters of a string are Unicode code points, as in substr.
+func property(value any, name string) (result any, found bool) {
+	switch v := value.(type) {
+	case map[string]any:
+		result, found = v[name]
+		return result, found
+	case []any:
+		if name == "length" {
+			return float64(len(v)), true
+		}
+		if i, ok := parseIndex(name, len(v)); ok {
+			return v[i], true
+		}
+	case string:
+		characters := []rune(v)
+		if name == "length" {
+			return float64(len(characters)), true
+		}
+		if i, ok := parseIndex(name, len(characters)); ok {
+			return string(characters[i]), true
+		}
+	}
+	return nil, false
+}
+
+// parseIndex returns the position that a property name selects. "01" is not one.
+func parseIndex(name string, length int) (int, bool) {
+	i, err := strconv.Atoi(name)
+	return i, err == nil && i >= 0 && i < length && strconv.Itoa(i) == name
 }
 
 func solveVarsBackToJsonLogic(rule, data any) (json.RawMessage, error) {
