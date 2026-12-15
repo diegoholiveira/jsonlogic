@@ -5,6 +5,10 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  # A new push to a pull request cancels its older runs. Runs on main are never cancelled.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   tidy:
     runs-on: ubuntu-latest

@@ -5,6 +5,10 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  # A new push to a pull request cancels its older runs. Runs on main are never cancelled.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -24,4 +28,6 @@ jobs:
     - name: Run the tests
       run: go test -race -shuffle=on -coverprofile=coverage.out -covermode=atomic ./...
     - name: Upload coverage to Codecov
+      # One report is enough: every Go version runs the same tests.
+      if: matrix.go == '1.27'
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
