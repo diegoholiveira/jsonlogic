@@ -165,6 +165,7 @@ func TestIsTrue(t *testing.T) {
 		{"positive number", float64(42), true},
 		{"negative number", float64(-10), true},
 		{"zero number", float64(0), false},
+		{"NaN", math.NaN(), false},
 		{"non-empty string", "hello", true},
 		{"empty string", "", false},
 		{"non-empty slice", []any{1, 2, 3}, true},
