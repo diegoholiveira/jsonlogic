@@ -19,20 +19,20 @@ func (e ErrReduceDataType) Error() string {
 	return fmt.Sprintf("The type \"%s\" is not supported", e.dataType)
 }
 
-// extractSubject returns the list that an operator iterates over. ok is false when its
-// first argument is missing or gives any other value.
-func extractSubject(args []any, data any) (list []any, ok bool) {
+// extractSubject returns the list that an operator iterates over. A missing argument or a
+// value that is not a list counts as an empty one.
+func extractSubject(args []any, data any) []any {
 	if len(args) == 0 {
-		return nil, false
+		return nil
 	}
 	if list, ok := args[0].([]any); ok {
 		if allPrimitive(list) {
-			return list, true
+			return list
 		}
-		return evaluateList(list, data), true
+		return evaluateList(list, data)
 	}
-	list, ok = parseValues(args[0], data).([]any)
-	return list, ok
+	list, _ := parseValues(args[0], data).([]any)
+	return list
 }
 
 // condition returns the logic that filter, all, some and none apply to each item. Without
@@ -70,7 +70,7 @@ func evaluateItem(item, data any) any {
 
 func filter(values, data any) any {
 	args := arguments(values)
-	subject, _ := extractSubject(args, data)
+	subject := extractSubject(args, data)
 
 	// Pre-allocate result with capacity that's reasonable for filtering
 	// Assuming at least half might pass the filter (heuristic)
@@ -91,7 +91,7 @@ func filter(values, data any) any {
 
 func _map(values, data any) any {
 	args := arguments(values)
-	subject, _ := extractSubject(args, data)
+	subject := extractSubject(args, data)
 
 	result := make([]any, 0, len(subject))
 
@@ -120,16 +120,9 @@ func reduce(values, data any) any {
 		accumulator = parseValues(args[2], data)
 	}
 
-	subject, ok := extractSubject(args, data)
-	if !ok {
-		return float64(0)
-	}
+	subject := extractSubject(args, data)
 
 	for _, value := range subject {
-		if value == nil {
-			continue
-		}
-
 		accumulator = parseValues(logic, map[string]any{
 			"current":     value,
 			"accumulator": accumulator,
@@ -294,7 +287,7 @@ func missingSome(values, data any) any {
 func all(values, data any) any {
 	args := arguments(values)
 
-	subject, _ := extractSubject(args, data)
+	subject := extractSubject(args, data)
 	if len(subject) == 0 {
 		return false
 	}
@@ -319,7 +312,7 @@ func none(values, data any) any {
 func some(values, data any) any {
 	args := arguments(values)
 
-	subject, _ := extractSubject(args, data)
+	subject := extractSubject(args, data)
 	if len(subject) == 0 {
 		return false
 	}

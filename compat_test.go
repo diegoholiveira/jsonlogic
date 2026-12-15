@@ -263,3 +263,14 @@ func TestReduceAccumulatorLikeJS(t *testing.T) {
 		{`{"reduce": [{"var": "l"}, {"var": "valueType"}, 0]}`, `{"l": [1]}`, `null`},
 	})
 }
+
+func TestReduceItemsLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"reduce": [{"var": "l"}, {"cat": [{"var": "accumulator"}, "x"]}, ""]}`, `{"l": [1, null, 2]}`, `"xxx"`},
+		{`{"reduce": [{"var": "l"}, {"var": "current"}, 0]}`, `{"l": [1, null]}`, `null`},
+		{`{"reduce": [{"var": "l"}, {"var": "current"}, 100]}`, `{}`, `100`},
+		{`{"reduce": [{"var": "l"}, {"var": "current"}, "a"]}`, `{"l": "bc"}`, `"a"`},
+		{`{"reduce": [{"var": "l"}, {"var": "current"}]}`, `{"l": 5}`, `null`},
+		{`{"reduce": []}`, `{}`, `null`},
+	})
+}
