@@ -231,3 +231,20 @@ func TestConstantConditionsLikeJS(t *testing.T) {
 		{`{"filter": [[1, 2], "yes"]}`, `{}`, `[1, 2]`},
 	})
 }
+
+func TestListsInTheRuleAreEvaluatedLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"map": [[{"var": "a"}, 2], {"*": [{"var": ""}, 2]}]}`, `{"a": 1}`, `[2, 4]`},
+		{`{"filter": [[{"var": "a"}, {"var": "b"}], {"var": ""}]}`, `{"a": 1, "b": 0}`, `[1]`},
+		{`{"some": [[{"var": "a"}], {"==": [{"var": ""}, 1]}]}`, `{"a": 1}`, `true`},
+		{`{"map": [[[{"var": "a"}]], {"var": "0"}]}`, `{"a": 1}`, `[1]`},
+		{`{"map": [[{"a": 1, "b": 2}], {"var": "b"}]}`, `{}`, `[2]`},
+	})
+}
+
+// json-logic-js fails here, since x is not an operator. The objects have always been data.
+func TestObjectsInAListOfTheRuleMayHaveOneKey(t *testing.T) {
+	output, err := jsonlogic.ApplyRaw(json.RawMessage(`{"map": [[{"x": 1}, [{"x": 2}]], {"var": ""}]}`), nil)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"x": 1}, [{"x": 2}]]`, string(output))
+}

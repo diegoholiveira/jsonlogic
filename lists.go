@@ -24,7 +24,10 @@ func extractSubject(args []any, data any) (list []any, ok bool) {
 		return nil, false
 	}
 	if list, ok := args[0].([]any); ok {
-		return copyContainers(list), true
+		if allPrimitive(list) {
+			return list, true
+		}
+		return evaluateList(list, data), true
 	}
 	list, ok = parseValues(args[0], data).([]any)
 	return list, ok
@@ -39,15 +42,28 @@ func condition(args []any, data any) any {
 	return bindVars(args[1], data)
 }
 
-// copyContainers returns a list that belongs to the rule without sharing its objects
-// and lists, which may end up in the result.
-func copyContainers(list []any) []any {
-	for _, item := range list {
-		if item != nil && !isPrimitive(item) {
-			return deepCopyAny(list).([]any)
+// evaluateList evaluates the items of a list of the rule. An object whose only key is not an
+// operator is data, so that a rule may iterate over objects with one key.
+func evaluateList(list []any, data any) []any {
+	evaluated := make([]any, len(list))
+	for i, item := range list {
+		evaluated[i] = evaluateItem(item, data)
+	}
+	return evaluated
+}
+
+func evaluateItem(item, data any) any {
+	switch v := item.(type) {
+	case []any:
+		return evaluateList(v, data)
+	case map[string]any:
+		for key := range v {
+			if len(v) == 1 && !isOperator(key) {
+				return deepCopyMap(v)
+			}
 		}
 	}
-	return list
+	return parseValues(item, data)
 }
 
 func filter(values, data any) any {
