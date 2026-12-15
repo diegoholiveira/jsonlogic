@@ -19,18 +19,15 @@ func parsePair(values, data any) (a, b any, ok bool) {
 func hardEquals(values, data any) any {
 	a, b, ok := parsePair(values, data)
 	if !ok {
-		parsed, isSlice := parseValues(values, data).([]any)
-		if !isSlice || len(parsed) < 2 {
-			return false
-		}
-		a, b = parsed[0], parsed[1]
+		parsed := operands(values, data)
+		a, b = javascript.At(parsed, 0), javascript.At(parsed, 1)
 	}
 
 	return strictEquals(a, b)
 }
 
 func isLessThan(values, data any) any {
-	parsed := parseValues(values, data).([]any)
+	parsed := operands(values, data)
 	if len(parsed) < 2 {
 		return false
 	}
@@ -48,7 +45,7 @@ func isLessThan(values, data any) any {
 }
 
 func isLessOrEqualThan(values, data any) any {
-	parsed := parseValues(values, data).([]any)
+	parsed := operands(values, data)
 	if len(parsed) < 2 {
 		return false
 	}
@@ -66,7 +63,7 @@ func isLessOrEqualThan(values, data any) any {
 }
 
 func isGreaterThan(values, data any) any {
-	parsed := parseValues(values, data).([]any)
+	parsed := operands(values, data)
 	if len(parsed) < 2 {
 		return false
 	}
@@ -83,7 +80,7 @@ func isGreaterThan(values, data any) any {
 }
 
 func isGreaterOrEqualThan(values, data any) any {
-	parsed := parseValues(values, data).([]any)
+	parsed := operands(values, data)
 	if len(parsed) < 2 {
 		return false
 	}
@@ -103,11 +100,8 @@ func isGreaterOrEqualThan(values, data any) any {
 func isEqual(values, data any) any {
 	a, b, ok := parsePair(values, data)
 	if !ok {
-		parsed := parseValues(values, data).([]any)
-		if len(parsed) < 2 {
-			return false
-		}
-		a, b = parsed[0], parsed[1]
+		parsed := operands(values, data)
+		a, b = javascript.At(parsed, 0), javascript.At(parsed, 1)
 	}
 
 	return equals(a, b)
@@ -167,11 +161,14 @@ func sameContainer(a, b any) bool {
 	return false
 }
 
+func isNullish(value any) bool {
+	return value == nil || value == javascript.UndefinedType{}
+}
+
 func equals(a, b any) bool {
-	// comparison to a nil value is falsy
-	if a == nil || b == nil {
-		// if a and b is nil, return true, else return falsy
-		return a == b
+	// null and a missing operand are only equal to each other
+	if isNullish(a) || isNullish(b) {
+		return isNullish(a) && isNullish(b)
 	}
 
 	// two lists or objects are equal only when they are the same one

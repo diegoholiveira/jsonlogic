@@ -146,6 +146,8 @@ func ToString(value any) string {
 	switch v := value.(type) {
 	case nil:
 		return "null"
+	case UndefinedType:
+		return "undefined"
 	case string:
 		return v
 	case bool:

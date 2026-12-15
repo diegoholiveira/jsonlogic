@@ -115,3 +115,42 @@ func TestListsAndObjectsAreComparedByIdentityLikeJS(t *testing.T) {
 		{`{"in": [5, {"var": "list"}]}`, `{"list": [[], [5], [4, 5, 6]]}`, `false`},
 	})
 }
+
+func TestSingleOperandWithoutAListLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"-": {"var": "x"}}`, `{"x": 5}`, `-5`},
+		{`{"-": "3"}`, `{}`, `-3`},
+		{`{"*": {"var": "x"}}`, `{"x": 5}`, `5`},
+		{`{"min": {"var": "x"}}`, `{"x": 5}`, `5`},
+		{`{"max": "5"}`, `{}`, `5`},
+		{`{"max": {"var": "x"}}`, `{}`, `0`},
+		{`{"merge": {"var": "x"}}`, `{}`, `[null]`},
+		{`{"merge": {"var": "x"}}`, `{"x": {"a": 1}}`, `[{"a": 1}]`},
+		{`{"==": {"var": "x"}}`, `{"x": 5}`, `false`},
+		{`{"==": {"var": "x"}}`, `{}`, `true`},
+		{`{"!=": 1}`, `{}`, `true`},
+		{`{"===": 1}`, `{}`, `false`},
+		{`{"<": {"var": "x"}}`, `{"x": 5}`, `false`},
+		{`{">=": 5}`, `{}`, `false`},
+		{`{"in": "a"}`, `{}`, `false`},
+		{`{"substr": {"var": "x"}}`, `{"x": "abc"}`, `"abc"`},
+		{`{"%": 5}`, `{}`, notANumber},
+	})
+}
+
+func TestMissingOperandsLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"==": []}`, `{}`, `true`},
+		{`{"==": [null]}`, `{}`, `true`},
+		{`{"==": [1]}`, `{}`, `false`},
+		{`{"===": []}`, `{}`, `true`},
+		{`{"===": [null]}`, `{}`, `false`},
+		{`{"!==": [1]}`, `{}`, `true`},
+		{`{"<": []}`, `{}`, `false`},
+		{`{"in": []}`, `{}`, `false`},
+		{`{"%": []}`, `{}`, notANumber},
+		{`{"%": [5]}`, `{}`, notANumber},
+		{`{"substr": ["abc"]}`, `{}`, `"abc"`},
+		{`{"substr": []}`, `{}`, `"undefined"`},
+	})
+}

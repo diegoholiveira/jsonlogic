@@ -249,6 +249,17 @@ func parseValues(values, data any) any {
 	return parsed
 }
 
+// operands evaluates the operands of an operator. A value that is not a list is the only
+// operand, as in json-logic-js. Unlike there, a rule that gives a list gives all the
+// operands, so {"max": {"var": "numbers"}} is the largest of the numbers.
+func operands(values, data any) []any {
+	parsed := parseValues(values, data)
+	if list, ok := parsed.([]any); ok {
+		return list
+	}
+	return []any{parsed}
+}
+
 func apply(rules, data any) any {
 	if l, ok := rules.(literal); ok {
 		return l.value

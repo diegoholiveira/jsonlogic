@@ -181,11 +181,8 @@ func parseInOperands(values, data any) (a, b any) {
 		return a, parseValues(pair[1], data)
 	}
 
-	parsed := parseValues(values, data).([]any)
-	if len(parsed) > 1 {
-		b = parsed[1]
-	}
-	return parsed[0], b
+	parsed := operands(values, data)
+	return javascript.At(parsed, 0), javascript.At(parsed, 1)
 }
 
 func allPrimitive(list []any) bool {
@@ -235,12 +232,7 @@ func _in(values, data any) any {
 }
 
 func merge(values, data any) any {
-	values = parseValues(values, data)
-	if isPrimitive(values) {
-		return []any{values}
-	}
-
-	inputSlice := values.([]any)
+	inputSlice := operands(values, data)
 	sliceLen := len(inputSlice)
 	if sliceLen == 0 {
 		return inputSlice

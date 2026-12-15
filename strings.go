@@ -8,16 +8,18 @@ import (
 )
 
 func substr(values, data any) any {
-	values = parseValues(values, data)
-	parsed := values.([]any)
+	parsed := operands(values, data)
 
-	runes := []rune(toText(parsed[0]))
+	runes := []rune(toText(javascript.At(parsed, 0)))
 	length := len(runes)
 
 	// Same as String.prototype.substr in json-logic-js: a negative start
 	// counts from the end (clamped to 0) and a start past the end gives "".
 	// Bound the floating-point inputs before converting them to indexes.
-	start := math.Trunc(toNumber(parsed[1]))
+	start := float64(0)
+	if len(parsed) > 1 {
+		start = math.Trunc(toNumber(parsed[1]))
+	}
 	if start >= float64(length) {
 		return ""
 	}
