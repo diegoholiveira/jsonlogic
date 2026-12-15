@@ -342,3 +342,11 @@ func TestMissingLikeJS(t *testing.T) {
 		{`{"missing_some": [1, "a"]}`, `{"a": 1}`, `[]`},
 	})
 }
+
+func TestInAnEmptyStringLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"in": ["", ""]}`, `{}`, `false`},
+		{`{"in": [{"var": "x"}, {"var": "y"}]}`, `{"x": [], "y": ""}`, `false`},
+		{`{"in": ["", "a"]}`, `{}`, `true`},
+	})
+}
