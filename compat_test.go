@@ -185,3 +185,15 @@ func TestLogicOperatorsWithoutAListLikeJS(t *testing.T) {
 		{`{"filter": [{"var": "l"}, {"and": {"var": ""}}]}`, `{"l": [0, 1]}`, `[1]`},
 	})
 }
+
+func TestNegationOfListsLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"!": {"var": "x"}}`, `{"x": [0]}`, `false`},
+		{`{"!!": {"var": "x"}}`, `{"x": [false, 1]}`, `true`},
+		{`{"!": {"var": "x"}}`, `{"x": []}`, `true`},
+		{`{"!": [{"var": "x"}]}`, `{"x": [0]}`, `false`},
+		{`{"!": [0]}`, `{}`, `true`},
+		{`{"!": []}`, `{}`, `true`},
+		{`{"!": {"filter": [[0, 1], {"==": [{"var": ""}, 0]}]}}`, `{}`, `false`},
+	})
+}

@@ -73,9 +73,10 @@ func conditional(values, data any) any {
 }
 
 func negative(values, data any) any {
-	values = parseValues(values, data)
-	if s, ok := values.([]any); ok && len(s) > 0 {
-		return !javascript.IsTrue(s[0])
+	// Only a list in the rule is a list of operands: one that a rule gives is the operand.
+	if list, ok := values.([]any); ok {
+		operand := javascript.At(parseValues(list, data).([]any), 0)
+		return !javascript.IsTrue(operand)
 	}
-	return !javascript.IsTrue(values)
+	return !javascript.IsTrue(parseValues(values, data))
 }
