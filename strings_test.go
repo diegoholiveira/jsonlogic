@@ -52,6 +52,48 @@ func TestCat(t *testing.T) {
 			data:     `{"name": ""}`,
 			expected: `"Hello, "`,
 		},
+		{
+			name:     "Boolean from data",
+			rule:     `{"cat": ["Active: ", {"var": "active"}]}`,
+			data:     `{"active": true}`,
+			expected: `"Active: true"`,
+		},
+		{
+			name:     "Single boolean",
+			rule:     `{"cat": [false]}`,
+			data:     `{}`,
+			expected: `"false"`,
+		},
+		{
+			name:     "Boolean without a list",
+			rule:     `{"cat": {"var": "active"}}`,
+			data:     `{"active": true}`,
+			expected: `"true"`,
+		},
+		{
+			name:     "Number without a list",
+			rule:     `{"cat": {"var": "age"}}`,
+			data:     `{"age": 42}`,
+			expected: `"42"`,
+		},
+		{
+			name:     "Missing value without a list",
+			rule:     `{"cat": {"var": "name"}}`,
+			data:     `{}`,
+			expected: `""`,
+		},
+		{
+			name:     "List from data",
+			rule:     `{"cat": ["Tags: ", {"var": "tags"}]}`,
+			data:     `{"tags": ["a", null, 1]}`,
+			expected: `"Tags: a,,1"`,
+		},
+		{
+			name:     "Object from data",
+			rule:     `{"cat": ["User: ", {"var": "user"}]}`,
+			data:     `{"user": {"id": 1, "name": "Ana"}}`,
+			expected: `"User: [object Object]"`,
+		},
 	}
 
 	for _, tc := range testCases {
@@ -97,6 +139,8 @@ func TestSubstr(t *testing.T) {
 		{`{"substr": ["jsonlogic", 4, -1e20]}`, `""`},
 		{`{"substr": ["jsonlogic", "not a number", 2]}`, `"js"`},
 		{`{"substr": ["jsonlogic", 4, "not a number"]}`, `""`},
+		{`{"substr": [true, 1]}`, `"rue"`},
+		{`{"substr": [["a", "b"], 1]}`, `",b"`},
 	}
 
 	for _, tc := range testCases {
