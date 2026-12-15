@@ -1,0 +1,67 @@
+package jsonlogic_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	jsonlogic "github.com/diegoholiveira/jsonlogic/v3"
+)
+
+// notANumber is the expected result of a rule that gives NaN or Infinity, which JSON
+// cannot represent: ApplyRaw returns an error.
+const notANumber = "not a number"
+
+// jsCase is a rule whose expected result is the one json-logic-js 2.0.5 gives.
+type jsCase struct {
+	rule, data, want string
+}
+
+// assertLikeJS applies each rule directly and prepared.
+func assertLikeJS(t *testing.T, cases []jsCase) {
+	t.Helper()
+	for _, tt := range cases {
+		t.Run(tt.rule+" "+tt.data, func(t *testing.T) {
+			var rule, data any
+			require.NoError(t, json.Unmarshal([]byte(tt.rule), &rule))
+			require.NoError(t, json.Unmarshal([]byte(tt.data), &data))
+
+			prepared, err := jsonlogic.Prepare(rule)
+			require.NoError(t, err)
+			result, err := prepared.Apply(data)
+			require.NoError(t, err)
+			preparedOutput, preparedErr := json.Marshal(result)
+
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tt.rule), json.RawMessage(tt.data))
+			if tt.want == notANumber {
+				assert.ErrorContains(t, err, "unsupported value")
+				assert.ErrorContains(t, preparedErr, "unsupported value")
+				return
+			}
+			require.NoError(t, err)
+			require.NoError(t, preparedErr)
+			assert.JSONEq(t, tt.want, string(output))
+			assert.JSONEq(t, tt.want, string(preparedOutput))
+		})
+	}
+}
+
+func TestStringsConvertToNumbersLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"==": [{"var": "x"}, 16]}`, `{"x": "0x10"}`, `true`},
+		{`{"==": [{"var": "x"}, 8]}`, `{"x": "0o10"}`, `true`},
+		{`{"==": [{"var": "x"}, 2]}`, `{"x": " 0b10 "}`, `true`},
+		{`{"-": [{"var": "x"}, 1]}`, `{"x": "-0x10"}`, notANumber},
+		{`{">": [{"var": "x"}, 1]}`, `{"x": "1e999"}`, `true`},
+		{`{"<": [{"var": "x"}, 1]}`, `{"x": "-1e999"}`, `true`},
+		{`{">": [{"var": "x"}, 1]}`, `{"x": "Infinity"}`, `true`},
+		{`{">": [{"var": "x"}, 1]}`, `{"x": "inf"}`, `false`},
+		{`{">": [{"var": "x"}, 1]}`, `{"x": "infinity"}`, `false`},
+		{`{"==": [{"var": "x"}, 1000]}`, `{"x": "1_000"}`, `false`},
+		{`{"==": [{"var": "x"}, 16]}`, `{"x": "0x1p4"}`, `false`},
+		{`{"-": [{"var": "x"}, 0]}`, `{"x": ".5"}`, `0.5`},
+		{`{"-": [{"var": "x"}, 0]}`, `{"x": "+5."}`, `5`},
+	})
+}

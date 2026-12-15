@@ -101,6 +101,16 @@ func TestToNumber(t *testing.T) {
 			expected: 12.5,
 		},
 		{
+			name:     "byte order mark around a number",
+			input:    string(rune(0xFEFF)) + "5",
+			expected: 5,
+		},
+		{
+			name:  "next line character around a number",
+			input: string(rune(0x85)) + "5",
+			isNaN: true,
+		},
+		{
 			name:  "whitespace between digits",
 			input: "1 2",
 			isNaN: true,

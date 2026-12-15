@@ -2,9 +2,11 @@
 package javascript
 
 import (
+	"errors"
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 type UndefinedType struct{}
@@ -48,22 +50,74 @@ func ToNumber(v any) float64 {
 			return 0
 		}
 	case string:
-		// Like Number() in JavaScript, whitespace around the number is ignored.
-		value = strings.TrimSpace(value)
-		if value == "" {
-			return 0
-		}
-
-		n, err := strconv.ParseFloat(value, 64)
-		switch err {
-		case strconv.ErrRange, nil:
-			return n
-		default:
-			return math.NaN()
-		}
+		return parseNumber(value)
 	default:
 		return math.NaN()
 	}
+}
+
+// parseNumber converts a string like Number() does in JavaScript. ParseFloat is not enough:
+// it accepts "inf", "1_000" and "0x1p4", and does not accept "0x10".
+func parseNumber(s string) float64 {
+	s = strings.TrimFunc(s, isSpace)
+	if s == "" {
+		return 0
+	}
+
+	if len(s) > 2 && s[0] == '0' {
+		switch s[1] {
+		case 'x', 'X':
+			return parseInteger(s[2:], 16)
+		case 'o', 'O':
+			return parseInteger(s[2:], 8)
+		case 'b', 'B':
+			return parseInteger(s[2:], 2)
+		}
+	}
+
+	switch s {
+	case "Infinity", "+Infinity":
+		return math.Inf(1)
+	case "-Infinity":
+		return math.Inf(-1)
+	}
+
+	if strings.ContainsRune(s, '_') || strings.Trim(s, "0123456789+-.eE") != "" {
+		return math.NaN()
+	}
+	n, err := strconv.ParseFloat(s, 64)
+	// Out of range, ParseFloat gives the same infinity as JavaScript.
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
+		return math.NaN()
+	}
+	return n
+}
+
+// parseInteger gives NaN when a character is not a digit of the base.
+func parseInteger(digits string, base float64) float64 {
+	var n float64
+	for _, c := range digits {
+		digit := math.Inf(1)
+		switch {
+		case c >= '0' && c <= '9':
+			digit = float64(c - '0')
+		case c >= 'a' && c <= 'f':
+			digit = float64(c-'a') + 10
+		case c >= 'A' && c <= 'F':
+			digit = float64(c-'A') + 10
+		}
+		if digit >= base {
+			return math.NaN()
+		}
+		n = n*base + digit
+	}
+	return n
+}
+
+// isSpace reports whether JavaScript ignores the character around a number. Unlike
+// unicode.IsSpace, that includes the byte order mark and excludes U+0085.
+func isSpace(r rune) bool {
+	return r == 0xFEFF || (r != 0x85 && unicode.IsSpace(r))
 }
 
 // IsTrue checks if the provided value is considered truthy in JavaScript logic.
