@@ -1,7 +1,12 @@
 package jsonlogic_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
+	"log"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -357,4 +362,28 @@ func TestSubstrOfNullLikeJS(t *testing.T) {
 		{`{"substr": [{"var": "x"}, 1, 2]}`, `{}`, `"ul"`},
 		{`{"substr": [{"var": "x"}, 0]}`, `{"x": ""}`, `""`},
 	})
+}
+
+func TestLogReturnsItsValueLikeJS(t *testing.T) {
+	log.SetOutput(io.Discard)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	assertLikeJS(t, []jsCase{
+		{`{"log": "a"}`, `{}`, `"a"`},
+		{`{"log": [{"var": "x"}, 2]}`, `{"x": {"a": 1}}`, `{"a": 1}`},
+		{`{"if": [{"log": {"var": "x"}}, "yes", "no"]}`, `{"x": 0}`, `"no"`},
+		{`{"log": {"var": "x"}}`, `{"x": [1, 2]}`, `[1, 2]`},
+		{`{"log": []}`, `{}`, `null`},
+	})
+}
+
+func TestLogWritesItsValueAsJSON(t *testing.T) {
+	var output bytes.Buffer
+	log.SetOutput(&output)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	_, err := jsonlogic.ApplyRaw(json.RawMessage(`{"log": {"var": "x"}}`), json.RawMessage(`{"x": {"a": [1, null]}}`))
+	require.NoError(t, err)
+	assert.Contains(t, output.String(), `jsonlogic: {"a":[1,null]}`)
+	assert.True(t, jsonlogic.IsValid(strings.NewReader(`{"log": "a"}`)))
 }
