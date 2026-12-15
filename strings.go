@@ -3,6 +3,8 @@ package jsonlogic
 import (
 	"math"
 	"strings"
+
+	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
 )
 
 func substr(values, data any) any {
@@ -72,11 +74,11 @@ func concat(values, data any) any {
 	return s.String()
 }
 
-// toText converts an operand to a string like toJSString does, but null becomes
+// toText converts an operand to a string like String() does in JavaScript, but null becomes
 // an empty string, like Array.prototype.join does in json-logic-js.
 func toText(value any) string {
 	if value == nil {
 		return ""
 	}
-	return toJSString(value)
+	return javascript.ToString(value)
 }

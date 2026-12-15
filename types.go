@@ -1,48 +1,19 @@
 package jsonlogic
 
-import (
-	"strconv"
-	"strings"
-
-	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
-)
+import "github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
 
 func toNumber(value any) float64 {
 	return javascript.ToNumber(value)
 }
 
 func toString(value any) string {
-	if n, ok := value.(float64); ok {
-		return strconv.FormatFloat(n, 'f', -1, 64)
-	}
 	if value == nil {
 		return ""
 	}
-	return value.(string)
-}
-
-// toJSString converts a value to a string like String() in JavaScript does.
-// Unlike toString, null becomes "null".
-func toJSString(value any) string {
-	switch v := value.(type) {
-	case nil:
-		return "null"
-	case bool:
-		return strconv.FormatBool(v)
-	case []any:
-		// Like Array.prototype.join: items are joined with commas and null
-		// items become empty strings.
-		items := make([]string, len(v))
-		for i, item := range v {
-			if item != nil {
-				items[i] = toJSString(item)
-			}
-		}
-		return strings.Join(items, ",")
-	case map[string]any:
-		return "[object Object]"
+	if n, ok := value.(float64); ok {
+		return javascript.ToString(n)
 	}
-	return toString(value)
+	return value.(string)
 }
 
 func isPrimitive(obj any) bool {

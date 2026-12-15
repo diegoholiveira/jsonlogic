@@ -3,6 +3,7 @@ package javascript
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -118,6 +119,59 @@ func parseInteger(digits string, base float64) float64 {
 // unicode.IsSpace, that includes the byte order mark and excludes U+0085.
 func isSpace(r rune) bool {
 	return r == 0xFEFF || (r != 0x85 && unicode.IsSpace(r))
+}
+
+// ToString converts a value to a string like String() does in JavaScript.
+//
+// Examples:
+//
+//	ToString(nil)                 // Returns: "null"
+//	ToString(true)                // Returns: "true"
+//	ToString(1e21)                // Returns: "1e+21"
+//	ToString([]any{1, nil, "a"})  // Returns: "1,,a"
+//	ToString(map[string]any{})    // Returns: "[object Object]"
+func ToString(value any) string {
+	switch v := value.(type) {
+	case nil:
+		return "null"
+	case string:
+		return v
+	case bool:
+		return strconv.FormatBool(v)
+	case float64:
+		return formatNumber(v)
+	case []any:
+		// Like Array.prototype.join: items are joined with commas and null
+		// items become empty strings.
+		items := make([]string, len(v))
+		for i, item := range v {
+			if item != nil {
+				items[i] = ToString(item)
+			}
+		}
+		return strings.Join(items, ",")
+	case map[string]any:
+		return "[object Object]"
+	}
+	return fmt.Sprint(value)
+}
+
+func formatNumber(n float64) string {
+	abs := math.Abs(n)
+	switch {
+	case math.IsInf(n, 1):
+		return "Infinity"
+	case math.IsInf(n, -1):
+		return "-Infinity"
+	case n == 0: // also -0
+		return "0"
+	case abs >= 1e21 || abs < 1e-6:
+		// Go writes at least two digits in the exponent, JavaScript writes "1e-7".
+		s := strconv.FormatFloat(n, 'e', -1, 64)
+		exponent := strings.IndexByte(s, 'e') + 2
+		return s[:exponent] + strings.TrimLeft(s[exponent:], "0")
+	}
+	return strconv.FormatFloat(n, 'f', -1, 64)
 }
 
 // IsTrue checks if the provided value is considered truthy in JavaScript logic.
