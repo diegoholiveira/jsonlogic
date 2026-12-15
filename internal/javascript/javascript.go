@@ -48,7 +48,9 @@ func ToNumber(v any) float64 {
 			return 0
 		}
 	case string:
-		if strings.TrimSpace(value) == "" {
+		// Like Number() in JavaScript, whitespace around the number is ignored.
+		value = strings.TrimSpace(value)
+		if value == "" {
 			return 0
 		}
 

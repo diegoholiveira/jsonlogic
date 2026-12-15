@@ -96,6 +96,16 @@ func TestToNumber(t *testing.T) {
 			expected: 0,
 		},
 		{
+			name:     "numeric string with surrounding whitespace",
+			input:    "\t 12.5\n",
+			expected: 12.5,
+		},
+		{
+			name:  "whitespace between digits",
+			input: "1 2",
+			isNaN: true,
+		},
+		{
 			name:  "invalid numeric string",
 			input: "not a number",
 			isNaN: true,
