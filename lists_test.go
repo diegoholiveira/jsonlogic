@@ -96,7 +96,7 @@ func TestMapWithMissingLogicArgument(t *testing.T) {
 	var result bytes.Buffer
 	err := jsonlogic.Apply(rule, nil, &result)
 	assert.NoError(t, err)
-	assert.JSONEq(t, `[]`, result.String())
+	assert.JSONEq(t, `[null, null, null]`, result.String())
 }
 
 func TestReduceWithMissingInitialValue(t *testing.T) {

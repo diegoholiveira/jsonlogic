@@ -197,3 +197,37 @@ func TestNegationOfListsLikeJS(t *testing.T) {
 		{`{"!": {"filter": [[0, 1], {"==": [{"var": ""}, 0]}]}}`, `{}`, `false`},
 	})
 }
+
+func TestListOperatorsWithOtherValuesLikeJS(t *testing.T) {
+	cases := []jsCase{}
+	want := map[string]string{"filter": `[]`, "map": `[]`, "all": `false`, "some": `false`, "none": `true`}
+	for operator, result := range want {
+		for _, data := range []string{`{}`, `{"l": null}`, `{"l": 1}`, `{"l": true}`, `{"l": "abc"}`, `{"l": {"a": 1}}`} {
+			cases = append(cases, jsCase{`{"` + operator + `": [{"var": "l"}, {"var": "a"}]}`, data, result})
+		}
+		for _, rule := range []string{`[]`, `[5]`, `5`, `null`, `{"var": "l"}`} {
+			cases = append(cases, jsCase{`{"` + operator + `": ` + rule + `}`, `{"l": 1}`, result})
+		}
+	}
+	assertLikeJS(t, cases)
+}
+
+func TestListOperatorsWithoutAConditionLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"filter": [[1, 2]]}`, `{}`, `[]`},
+		{`{"map": [[1, 2]]}`, `{}`, `[null, null]`},
+		{`{"all": [[1, 2]]}`, `{}`, `false`},
+		{`{"some": [[1, 2]]}`, `{}`, `false`},
+		{`{"none": [[1, 2]]}`, `{}`, `true`},
+	})
+}
+
+func TestConstantConditionsLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"all": [[1, 2], true]}`, `{}`, `true`},
+		{`{"some": [[1, 2], false]}`, `{}`, `false`},
+		{`{"none": [[1, 2], 0]}`, `{}`, `true`},
+		{`{"some": [[1, 2], [1]]}`, `{}`, `true`},
+		{`{"filter": [[1, 2], "yes"]}`, `{}`, `[1, 2]`},
+	})
+}
