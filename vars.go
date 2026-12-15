@@ -37,12 +37,17 @@ func resolveVars(values, data any, bind bool) any {
 
 		for key, value := range m {
 			if key == "var" {
-				if s, ok := value.(string); ok && (s == "" || strings.HasPrefix(s, ".")) {
+				if readsItem(value) {
 					logic["var"] = value
 					continue
 				}
 
-				val := getVar(value, data)
+				var val any
+				if bind {
+					val = lookupVar(withoutDefault(parseValues(value, data)), data)
+				} else {
+					val = getVar(value, data)
+				}
 				if val != nil {
 					if bind && !isPrimitive(val) {
 						return literal{value: val}
@@ -72,6 +77,28 @@ func resolveVars(values, data any, bind bool) any {
 		return logic
 	}
 
+	return values
+}
+
+// readsItem reports whether the arguments of a var in the rule always read the item that is
+// being evaluated, instead of the outer data: the path is empty or starts with a dot.
+func readsItem(values any) bool {
+	if list, ok := values.([]any); ok {
+		if len(list) == 0 {
+			return true
+		}
+		values = list[0]
+	}
+	s, ok := values.(string)
+	return ok && (s == "" || strings.HasPrefix(s, "."))
+}
+
+// withoutDefault removes the default value from the evaluated arguments of a var. When the
+// outer data does not have the var, the item may have it, so it is too soon for the default.
+func withoutDefault(values any) any {
+	if list, ok := values.([]any); ok && len(list) > 1 {
+		return list[:1]
+	}
 	return values
 }
 

@@ -274,3 +274,13 @@ func TestReduceItemsLikeJS(t *testing.T) {
 		{`{"reduce": []}`, `{}`, `null`},
 	})
 }
+
+func TestVarInAConditionReadsTheItemLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"filter": [{"var": "l"}, {"==": [{"var": ["status", "none"]}, "on"]}]}`, `{"l": [{"status": "on"}, {}]}`, `[{"status": "on"}]`},
+		{`{"all": [{"var": "l"}, {"var": ["ok", false]}]}`, `{"l": [{"ok": true}]}`, `true`},
+		{`{"some": [{"var": "l"}, {"==": [{"var": ["n", 5]}, 5]}]}`, `{"l": [{}]}`, `true`},
+		{`{"filter": [{"var": "l"}, {">": [{"var": [""]}, 1]}]}`, `{"l": [1, 2]}`, `[2]`},
+		{`{"none": [{"var": "l"}, {"var": []}]}`, `{"l": [0]}`, `true`},
+	})
+}
