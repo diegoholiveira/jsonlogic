@@ -165,3 +165,11 @@ func TestMinAndMaxWithInvalidNumbersLikeJS(t *testing.T) {
 		{`{"max": [1, "3", null]}`, `{}`, `3`},
 	})
 }
+
+func TestComparisonsIgnoreTheFourthOperandLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"<": [1, 5, 3, 9]}`, `{}`, `false`},
+		{`{"<": [1, 2, 3, 0]}`, `{}`, `true`},
+		{`{"<=": [1, 5, 3, 9]}`, `{}`, `false`},
+	})
+}

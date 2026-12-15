@@ -35,7 +35,7 @@ func isLessThan(values, data any) any {
 	a := parsed[0]
 	b := parsed[1]
 
-	if len(parsed) == 3 {
+	if len(parsed) >= 3 {
 		c := parsed[2]
 
 		return less(a, b) && less(b, c)
@@ -53,7 +53,7 @@ func isLessOrEqualThan(values, data any) any {
 	a := parsed[0]
 	b := parsed[1]
 
-	if len(parsed) == 3 {
+	if len(parsed) >= 3 {
 		c := parsed[2]
 
 		return lessOrEqual(a, b) && lessOrEqual(b, c)
