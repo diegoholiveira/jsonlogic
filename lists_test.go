@@ -234,3 +234,45 @@ func TestInStringConvertsTheValueToString(t *testing.T) {
 		})
 	}
 }
+
+func TestInListComparesStrictly(t *testing.T) {
+	// Expected values match json-logic-js, where "in" uses Array.prototype.indexOf
+	// and so compares with ===: the items are not converted to the type of the value.
+	data := json.RawMessage(`{"qty": 5, "zero": 0, "items": ["5", " 5"]}`)
+
+	cases := []struct {
+		name     string
+		rule     string
+		expected string
+	}{
+		{"same number", `{"in": [5, [1, 5]]}`, `true`},
+		{"same number from data", `{"in": [{"var": "qty"}, [1, 5]]}`, `true`},
+		{"same number after other types", `{"in": [5, ["5", null, true, 5]]}`, `true`},
+		{"number and numeric string", `{"in": [5, ["5"]]}`, `false`},
+		{"number and numeric string with whitespace", `{"in": [5, [" 5", "5\n"]]}`, `false`},
+		{"number and numeric strings from data", `{"in": [{"var": "qty"}, {"var": "items"}]}`, `false`},
+		{"zero and empty string", `{"in": [{"var": "zero"}, [""]]}`, `false`},
+		{"zero and blank string", `{"in": [0, ["  "]]}`, `false`},
+		{"zero and null", `{"in": [0, [null]]}`, `false`},
+		{"zero and false", `{"in": [0, [false]]}`, `false`},
+		{"one and true", `{"in": [1, [true]]}`, `false`},
+		{"numeric string and number", `{"in": ["5", [5]]}`, `false`},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tc.rule), data)
+			assert.NoError(t, err)
+			assert.JSONEq(t, tc.expected, string(output))
+
+			var rule, input any
+			assert.NoError(t, json.Unmarshal([]byte(tc.rule), &rule))
+			assert.NoError(t, json.Unmarshal(data, &input))
+			prepared, err := jsonlogic.Prepare(rule)
+			assert.NoError(t, err)
+			result, err := prepared.Apply(input)
+			assert.NoError(t, err)
+			assert.Equal(t, tc.expected == `true`, result)
+		})
+	}
+}

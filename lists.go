@@ -225,14 +225,6 @@ func _in(values, data any) any {
 			continue
 		}
 
-		if _, ok := a.(float64); ok {
-			if toNumber(element) == a {
-				return true
-			}
-
-			continue
-		}
-
 		if element == a {
 			return true
 		}
