@@ -41,6 +41,18 @@ func GetScenariosFromOfficialTestSuite() Tests {
 	return getScenariosFromFile(buffer)
 }
 
+// GetScenariosFromJSONLogicJS reads rules whose expected results were generated with json-logic-js
+// 2.0.5. They cover operands of every type and number. The known differences, listed in the
+// readme, are left out.
+func GetScenariosFromJSONLogicJS() Tests {
+	buffer, err := os.ReadFile("internal/json_logic_js_tests.json")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	return getScenariosFromFile(buffer)
+}
+
 func getScenariosFromFile(buffer []byte) Tests {
 	var (
 		tests     Tests

@@ -19,6 +19,7 @@ func TestRulesFromJsonLogic(t *testing.T) {
 	suites := map[string][]internal.Test{
 		"Official": internal.GetScenariosFromOfficialTestSuite(),
 		"Proposed in https://github.com/jwadhams/json-logic/pull/48": internal.GetScenariosFromProposedOfficialTestSuite(),
+		"json-logic-js": internal.GetScenariosFromJSONLogicJS(),
 	}
 
 	for suiteName, tests := range suites {
