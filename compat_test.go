@@ -248,3 +248,18 @@ func TestObjectsInAListOfTheRuleMayHaveOneKey(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `[{"x": 1}, [{"x": 2}]]`, string(output))
 }
+
+func TestReduceAccumulatorLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"reduce": [{"var": "l"}, {"merge": [{"var": "accumulator"}, {"var": "current"}]}, []]}`, `{"l": [[1], [2]]}`, `[1, 2]`},
+		{`{"reduce": [{"var": "l"}, {"+": [{"var": "current"}, {"var": "accumulator"}]}, "0"]}`, `{"l": [1, 2]}`, `3`},
+		{`{"reduce": [{"var": "l"}, {"var": "current"}, null]}`, `{"l": [1, "a"]}`, `"a"`},
+		{`{"reduce": [{"var": "l"}, {"var": "current"}, 0]}`, `{"l": [1, "a"]}`, `"a"`},
+		{`{"reduce": [{"var": "l"}, {"var": "current"}, {"var": "init"}]}`, `{"l": [], "init": {"a": 1}}`, `{"a": 1}`},
+		{`{"reduce": [{"var": "l"}, {"or": [{"var": "current"}, {"var": "accumulator"}]}, false]}`, `{"l": [0, "x"]}`, `"x"`},
+		{`{"reduce": [{"var": "l"}, 7, 0]}`, `{"l": [1]}`, `7`},
+		{`{"reduce": [{"var": "l"}, {"var": "current"}]}`, `{"l": [1, 2]}`, `2`},
+		{`{"reduce": [{"var": "l"}]}`, `{"l": [1, 2]}`, `null`},
+		{`{"reduce": [{"var": "l"}, {"var": "valueType"}, 0]}`, `{"l": [1]}`, `null`},
+	})
+}

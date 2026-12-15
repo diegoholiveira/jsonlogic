@@ -12,14 +12,6 @@ type literal struct {
 	value any
 }
 
-// unwrapLiteral returns the value held by a literal, or v unchanged.
-func unwrapLiteral(v any) any {
-	if l, ok := v.(literal); ok {
-		return l.value
-	}
-	return v
-}
-
 // solveVars substitutes resolved vars into the rule for display. Use bindVars
 // for logic that will be evaluated.
 func solveVars(values, data any) any {

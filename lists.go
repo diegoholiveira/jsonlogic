@@ -9,6 +9,8 @@ import (
 
 // ErrReduceDataType represents an error when an unsupported data type is used in reduce operations.
 // It contains the data type name that caused the error.
+//
+// Deprecated: reduce accepts an initial value of any type, so it no longer gives this error.
 type ErrReduceDataType struct {
 	dataType string
 }
@@ -107,43 +109,18 @@ func _map(values, data any) any {
 }
 
 func reduce(values, data any) any {
-	parsed := values.([]any)
-	if len(parsed) < 3 {
-		return float64(0)
+	args := arguments(values)
+
+	// Without an initial value, the accumulator starts as null.
+	var logic, accumulator any
+	if len(args) > 1 {
+		logic = args[1]
+	}
+	if len(args) > 2 {
+		accumulator = parseValues(args[2], data)
 	}
 
-	var (
-		accumulator any
-		valueType   string
-	)
-
-	{
-		initialValue := parseValues(parsed[2], data)
-
-		switch v := initialValue.(type) {
-		case bool:
-			accumulator = javascript.IsTrue(v)
-			valueType = "bool"
-		case float64:
-			accumulator = v
-			valueType = "number"
-		case string:
-			accumulator = v
-			valueType = "string"
-		default:
-			panic(ErrReduceDataType{
-				dataType: fmt.Sprintf("%T", unwrapLiteral(parsed[2])),
-			})
-		}
-	}
-
-	context := map[string]any{
-		"current":     float64(0),
-		"accumulator": accumulator,
-		"valueType":   valueType,
-	}
-
-	subject, ok := extractSubject(parsed, data)
+	subject, ok := extractSubject(args, data)
 	if !ok {
 		return float64(0)
 	}
@@ -153,21 +130,13 @@ func reduce(values, data any) any {
 			continue
 		}
 
-		context["current"] = value
-
-		v := apply(parsed[1], context)
-
-		switch context["valueType"] {
-		case "bool":
-			context["accumulator"] = javascript.IsTrue(v)
-		case "number":
-			context["accumulator"] = toNumber(v)
-		case "string":
-			context["accumulator"] = toString(v)
-		}
+		accumulator = parseValues(logic, map[string]any{
+			"current":     value,
+			"accumulator": accumulator,
+		})
 	}
 
-	return context["accumulator"]
+	return accumulator
 }
 
 // parseInOperands evaluates the operands of "in". A list of primitives evaluates to

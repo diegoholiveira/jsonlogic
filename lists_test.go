@@ -100,7 +100,7 @@ func TestMapWithMissingLogicArgument(t *testing.T) {
 }
 
 func TestReduceWithMissingInitialValue(t *testing.T) {
-	// reduce needs [array, logic, initial]; omitting initial value must not panic.
+	// reduce needs [array, logic, initial]; without it, the accumulator starts as null.
 	rule := strings.NewReader(`{"reduce": [
 		[1,2,3],
 		{"+":[{"var":"current"},{"var":"accumulator"}]}
@@ -109,7 +109,7 @@ func TestReduceWithMissingInitialValue(t *testing.T) {
 	var result bytes.Buffer
 	err := jsonlogic.Apply(rule, nil, &result)
 	assert.NoError(t, err)
-	assert.JSONEq(t, `0`, result.String())
+	assert.JSONEq(t, `6`, result.String())
 }
 
 // TestAllSeesOuterDataVar proves that a condition inside "all" can reference a
@@ -181,22 +181,23 @@ func TestReduceInitialValueFromOuterData(t *testing.T) {
 	assert.JSONEq(t, `[1, 2]`, string(output))
 }
 
-func TestReduceRejectsNonScalarInitialValueFromData(t *testing.T) {
+func TestReduceUsesAnInitialObjectFromDataAsItIs(t *testing.T) {
 	data := json.RawMessage(`{"init": {"+": [1, 2]}}`)
-	reduce := `{"reduce": [[1], {"var": "current"}, {"var": "init"}]}`
+	reduce := `{"reduce": [[1], {"var": "accumulator"}, {"var": "init"}]}`
 
-	cases := map[string]string{
-		"reduce": reduce,
-		"filter": `{"filter": [[1], ` + reduce + `]}`,
-		"some":   `{"some": [[1], ` + reduce + `]}`,
-		"all":    `{"all": [[1], ` + reduce + `]}`,
-		"none":   `{"none": [[1], ` + reduce + `]}`,
+	cases := []struct{ name, rule, expected string }{
+		{"reduce", reduce, `{"+": [1, 2]}`},
+		{"filter", `{"filter": [[1], ` + reduce + `]}`, `[1]`},
+		{"some", `{"some": [[1], ` + reduce + `]}`, `true`},
+		{"all", `{"all": [[1], ` + reduce + `]}`, `true`},
+		{"none", `{"none": [[1], ` + reduce + `]}`, `false`},
 	}
 
-	for name, rule := range cases {
-		t.Run(name, func(t *testing.T) {
-			_, err := jsonlogic.ApplyRaw(json.RawMessage(rule), data)
-			assert.Error(t, err)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tc.rule), data)
+			assert.NoError(t, err)
+			assert.JSONEq(t, tc.expected, string(output))
 		})
 	}
 }
