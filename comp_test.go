@@ -142,3 +142,35 @@ func TestHardEqualsWithDifferentTypes(t *testing.T) {
 
 	assert.JSONEq(t, string(expected), string(output))
 }
+
+func TestLessOrEqualConvertsNullToZero(t *testing.T) {
+	// Like json-logic-js, and like < and > here, <= and >= convert null to 0.
+	cases := []struct {
+		rule     string
+		data     string
+		expected string
+	}{
+		{`{"<=": [null, 0]}`, `{}`, `true`},
+		{`{">=": [null, 0]}`, `{}`, `true`},
+		{`{"<=": [0, null]}`, `{}`, `true`},
+		{`{">=": [0, null]}`, `{}`, `true`},
+		{`{"<=": [null, false]}`, `{}`, `true`},
+		{`{"<=": [null, ""]}`, `{}`, `true`},
+		{`{">=": [{"var": "score"}, 0]}`, `{"score": null}`, `true`},
+		{`{">=": [{"var": "score"}, 0]}`, `{}`, `true`},
+		{`{"<=": [0, {"var": "score"}, 10]}`, `{}`, `true`},
+		{`{"<=": [null, -1]}`, `{}`, `false`},
+		{`{">=": [null, 1]}`, `{}`, `false`},
+		{`{"<=": [null, null]}`, `{}`, `true`},
+		{`{"<=": [null, "a"]}`, `{}`, `false`},
+		{`{"==": [null, 0]}`, `{}`, `false`},
+	}
+
+	for _, tt := range cases {
+		t.Run(tt.rule+" "+tt.data, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tt.rule), json.RawMessage(tt.data))
+			assert.NoError(t, err)
+			assert.JSONEq(t, tt.expected, string(output))
+		})
+	}
+}

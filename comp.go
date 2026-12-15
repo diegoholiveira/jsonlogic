@@ -63,10 +63,10 @@ func isLessOrEqualThan(values, data any) any {
 	if len(parsed) == 3 {
 		c := parsed[2]
 
-		return (less(a, b) || equals(a, b)) && (less(b, c) || equals(b, c))
+		return lessOrEqual(a, b) && lessOrEqual(b, c)
 	}
 
-	return less(a, b) || equals(a, b)
+	return lessOrEqual(a, b)
 }
 
 func isGreaterThan(values, data any) any {
@@ -98,10 +98,10 @@ func isGreaterOrEqualThan(values, data any) any {
 	if len(parsed) == 3 {
 		c := parsed[2]
 
-		return (less(c, b) || equals(c, b)) && (less(b, a) || equals(b, a))
+		return lessOrEqual(c, b) && lessOrEqual(b, a)
 	}
 
-	return less(b, a) || equals(b, a)
+	return lessOrEqual(b, a)
 }
 
 func isEqual(values, data any) any {
@@ -130,6 +130,18 @@ func less(a, b any) bool {
 
 	// Otherwise the values are compared as numeric values.
 	return javascript.ToNumber(b) > javascript.ToNumber(a)
+}
+
+// lessOrEqual is a <= b in javascript. It is not less || equals: like less, it
+// converts null to 0, so null <= 0 is true, while null == 0 is false.
+func lessOrEqual(a, b any) bool {
+	aStr, aOk := a.(string)
+	bStr, bOk := b.(string)
+	if aOk && bOk {
+		return aStr <= bStr
+	}
+
+	return javascript.ToNumber(a) <= javascript.ToNumber(b)
 }
 
 func equals(a, b any) bool {
