@@ -1,7 +1,8 @@
 # Go JsonLogic
 
 ![test workflow](https://github.com/diegoholiveira/jsonlogic/actions/workflows/test.yml/badge.svg)
-[![codecov](https://codecov.io/gh/diegoholiveira/jsonlogic/branch/master/graph/badge.svg)](https://codecov.io/gh/diegoholiveira/jsonlogic)
+![lint workflow](https://github.com/diegoholiveira/jsonlogic/actions/workflows/lint.yml/badge.svg)
+[![codecov](https://codecov.io/gh/diegoholiveira/jsonlogic/branch/main/graph/badge.svg)](https://codecov.io/gh/diegoholiveira/jsonlogic)
 [![Go Report Card](https://goreportcard.com/badge/github.com/diegoholiveira/jsonlogic)](https://goreportcard.com/report/github.com/diegoholiveira/jsonlogic)
 
 Implementation of [JsonLogic](http://jsonlogic.com) in Go Lang.
