@@ -1,6 +1,10 @@
 package jsonlogic
 
-import "github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
+import (
+	"reflect"
+
+	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
+)
 
 // parsePair evaluates the operands of a list with exactly two items without
 // allocating a slice for them. ok is false for any other shape.
@@ -22,15 +26,7 @@ func hardEquals(values, data any) any {
 		a, b = parsed[0], parsed[1]
 	}
 
-	if a == nil || b == nil {
-		return a == b
-	}
-
-	if !sameType(a, b) {
-		return false
-	}
-
-	return equals(a, b)
+	return strictEquals(a, b)
 }
 
 func isLessThan(values, data any) any {
@@ -148,6 +144,29 @@ func lessOrEqual(a, b any) bool {
 	return javascript.ToNumber(a) <= javascript.ToNumber(b)
 }
 
+// strictEquals is a === b in javascript.
+func strictEquals(a, b any) bool {
+	// Values of different types are not equal, so only two containers need more than ==.
+	if isContainer(a) && isContainer(b) {
+		return sameContainer(a, b)
+	}
+	return a == b
+}
+
+// sameContainer reports whether a and b are the same list or object, not a copy with the
+// same items. Empty lists are never the same one, since Go cannot tell them apart.
+func sameContainer(a, b any) bool {
+	switch a := a.(type) {
+	case []any:
+		b, ok := b.([]any)
+		return ok && len(a) > 0 && len(a) == len(b) && &a[0] == &b[0]
+	case map[string]any:
+		b, ok := b.(map[string]any)
+		return ok && reflect.ValueOf(a).Pointer() == reflect.ValueOf(b).Pointer()
+	}
+	return false
+}
+
 func equals(a, b any) bool {
 	// comparison to a nil value is falsy
 	if a == nil || b == nil {
@@ -155,9 +174,9 @@ func equals(a, b any) bool {
 		return a == b
 	}
 
-	// two lists or objects are not equal, even with the same items
+	// two lists or objects are equal only when they are the same one
 	if isContainer(a) && isContainer(b) {
-		return false
+		return sameContainer(a, b)
 	}
 	a, b = javascript.ToPrimitive(a), javascript.ToPrimitive(b)
 

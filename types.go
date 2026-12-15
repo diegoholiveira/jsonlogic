@@ -32,27 +32,6 @@ func isContainer(obj any) bool {
 	return false
 }
 
-func sameType(a, b any) bool {
-	switch a.(type) {
-	case bool:
-		_, ok := b.(bool)
-		return ok
-	case float64:
-		_, ok := b.(float64)
-		return ok
-	case string:
-		_, ok := b.(string)
-		return ok
-	case map[string]any:
-		_, ok := b.(map[string]any)
-		return ok
-	case []any:
-		_, ok := b.([]any)
-		return ok
-	}
-	return false
-}
-
 // normalizeNumbers converts Go numeric values to float64, the type encoding/json
 // uses for numbers, including inside []any and map[string]any. Any other value is
 // returned unchanged. Containers are copied only when they hold a value to convert.

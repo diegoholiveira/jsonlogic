@@ -100,3 +100,18 @@ func TestListsAndObjectsConvertLikeJS(t *testing.T) {
 		{`{"-": [{"var": "x"}, 1]}`, `{"x": {}}`, notANumber},
 	})
 }
+
+func TestListsAndObjectsAreComparedByIdentityLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"==": [{"var": "x"}, {"var": "x"}]}`, `{"x": {"a": 1, "b": 2}}`, `true`},
+		{`{"===": [{"var": "x"}, {"var": "x"}]}`, `{"x": [1]}`, `true`},
+		{`{"!==": [{"var": "x"}, {"var": "x"}]}`, `{"x": [1]}`, `false`},
+		{`{"===": [{"var": "x"}, {"var": "y"}]}`, `{"x": {"a": 1}, "y": {"a": 1}}`, `false`},
+		{`{"==": [{"var": "x"}, {"var": "y"}]}`, `{"x": [], "y": []}`, `false`},
+		{`{"in": [{"var": "x"}, {"var": "list"}]}`, `{"x": {"a": 1}, "list": [{"a": 1}]}`, `false`},
+		{`{"in": [{"var": "list.0"}, {"var": "list"}]}`, `{"list": [{"a": 1}]}`, `true`},
+		{`{"in": [{"var": "list.0"}, {"var": "list"}]}`, `{"list": [[1, 10]]}`, `true`},
+		{`{"in": [{"var": "x"}, {"var": "list"}]}`, `{"x": [5], "list": [[1, 10]]}`, `false`},
+		{`{"in": [5, {"var": "list"}]}`, `{"list": [[], [5], [4, 5, 6]]}`, `false`},
+	})
+}

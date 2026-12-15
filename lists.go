@@ -217,7 +217,8 @@ func _in(values, data any) any {
 	}
 
 	for _, element := range bSlice {
-		if es, ok := element.([]any); ok {
+		// Not in json-logic-js: a list of two items is a range.
+		if es, ok := element.([]any); ok && len(es) == 2 && !isContainer(a) {
 			if _inRange(a, es) {
 				return true
 			}
@@ -225,7 +226,7 @@ func _in(values, data any) any {
 			continue
 		}
 
-		if element == a {
+		if strictEquals(a, element) {
 			return true
 		}
 	}
