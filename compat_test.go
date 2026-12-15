@@ -327,3 +327,18 @@ func TestVarInListsAndStringsLikeJS(t *testing.T) {
 		{`{"var": "l.-1"}`, `{"l": [1, 2]}`, `null`},
 	})
 }
+
+func TestMissingLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"missing": 5}`, `{}`, `[5]`},
+		{`{"missing": [true, "a"]}`, `{"a": 1}`, `[true]`},
+		{`{"missing": [["a", "b"]]}`, `{"a": 1}`, `["b"]`},
+		{`{"missing": [["a", "b"], "c"]}`, `{"a": 1}`, `["b"]`},
+		{`{"missing": null}`, `{"a": 1}`, `[]`},
+		{`{"missing": [{"var": "x"}]}`, `{"x": ["a"]}`, `["a"]`},
+		{`{"missing_some": [1.5, ["a", "b", "c"]]}`, `{"a": 1}`, `["b", "c"]`},
+		{`{"missing_some": ["abc", ["a", "b"]]}`, `{"a": 1}`, `["b"]`},
+		{`{"missing_some": [1, "a"]}`, `{}`, `["a"]`},
+		{`{"missing_some": [1, "a"]}`, `{"a": 1}`, `[]`},
+	})
+}

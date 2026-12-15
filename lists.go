@@ -230,21 +230,23 @@ func merge(values, data any) any {
 }
 
 func missing(values, data any) any {
-	values = parseValues(values, data)
-	if _, ok := values.(string); ok {
-		values = []any{values}
+	return missingKeys(operands(values, data), data)
+}
+
+// missingKeys returns the keys that data does not have. The keys may also be a list in the
+// first position, which is what a rule that gives them in an operand looks like.
+func missingKeys(keys []any, data any) []any {
+	if len(keys) > 0 {
+		if list, ok := keys[0].([]any); ok {
+			keys = list
+		}
 	}
 
-	s := values.([]any)
-	if len(s) == 0 {
-		return []any{}
-	}
+	missing := make([]any, 0, len(keys))
 
-	missing := make([]any, 0, len(s))
-
-	for _, _var := range s {
-		if isMissing(lookupVar(_var, data)) {
-			missing = append(missing, _var)
+	for _, key := range keys {
+		if isMissing(lookupVar(key, data)) {
+			missing = append(missing, key)
 		}
 	}
 
@@ -258,30 +260,23 @@ func isMissing(value any) bool {
 }
 
 func missingSome(values, data any) any {
-	parsed := parseValues(values, data).([]any)
-	number := int(toNumber(parsed[0]))
-
-	vars, ok := parsed[1].([]any)
-	if !ok || len(vars) == 0 {
+	parsed := operands(values, data)
+	if len(parsed) < 2 || parsed[1] == nil {
 		return []any{}
 	}
 
-	missing := make([]any, 0, len(vars))
-	foundCount := 0
-
-	for _, _var := range vars {
-		if isMissing(lookupVar(_var, data)) {
-			missing = append(missing, _var)
-		} else {
-			foundCount++
-		}
+	keys, ok := parsed[1].([]any)
+	if !ok {
+		keys = []any{parsed[1]}
 	}
 
-	if number > foundCount {
-		return missing
+	missing := missingKeys(keys, data)
+
+	if float64(len(keys)-len(missing)) >= toNumber(parsed[0]) {
+		return []any{}
 	}
 
-	return []any{}
+	return missing
 }
 
 func all(values, data any) any {
