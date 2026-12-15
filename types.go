@@ -6,16 +6,6 @@ func toNumber(value any) float64 {
 	return javascript.ToNumber(value)
 }
 
-func toString(value any) string {
-	if value == nil {
-		return ""
-	}
-	if n, ok := value.(float64); ok {
-		return javascript.ToString(n)
-	}
-	return value.(string)
-}
-
 func isPrimitive(obj any) bool {
 	switch obj.(type) {
 	case bool, string, float64:

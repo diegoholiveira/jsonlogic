@@ -297,3 +297,17 @@ func TestVarDefaultLikeJS(t *testing.T) {
 		{`{"var": ["y", "default"]}`, `null`, `"default"`},
 	})
 }
+
+func TestVarPathThatIsNotAStringLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"var": null}`, `{"a": 1}`, `{"a": 1}`},
+		{`{"var": [null]}`, `{"a": 1}`, `{"a": 1}`},
+		{`{"var": {"var": "missing"}}`, `{"a": 1}`, `{"a": 1}`},
+		{`{"var": true}`, `{"true": 1}`, `1`},
+		{`{"var": [false, "default"]}`, `{}`, `"default"`},
+		{`{"var": {}}`, `{"a": 1}`, `null`},
+		{`{"some": [{"var": "l"}, {"==": [{"var": null}, 2]}]}`, `{"l": [1, 2]}`, `true`},
+		{`{"filter": [{"var": "l"}, {">": [{"var": [null]}, 1]}]}`, `{"l": [1, 2]}`, `[2]`},
+		{`{"map": [{"var": "l"}, {"var": null}]}`, `{"l": [{"a": 1}]}`, `[{"a": 1}]`},
+	})
+}

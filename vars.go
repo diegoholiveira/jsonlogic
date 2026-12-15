@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+
+	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
 )
 
 // literal wraps a value bound from data by bindVars; evaluating it returns the
@@ -44,7 +46,7 @@ func resolveVars(values, data any, bind bool) any {
 
 				var val any
 				if bind {
-					val = lookupVar(withoutDefault(parseValues(value, data)), data)
+					val = lookupOuterVar(parseValues(value, data), data)
 				} else {
 					val = getVar(value, data)
 				}
@@ -90,16 +92,20 @@ func readsItem(values any) bool {
 		values = list[0]
 	}
 	s, ok := values.(string)
-	return ok && (s == "" || strings.HasPrefix(s, "."))
+	return values == nil || (ok && (s == "" || strings.HasPrefix(s, ".")))
 }
 
-// withoutDefault removes the default value from the evaluated arguments of a var. When the
-// outer data does not have the var, the item may have it, so it is too soon for the default.
-func withoutDefault(values any) any {
-	if list, ok := values.([]any); ok && len(list) > 1 {
-		return list[:1]
+// lookupOuterVar resolves the evaluated arguments of a var against the outer data. It gives
+// nil when the var is not there: the item may have it, so it is too soon for the default.
+func lookupOuterVar(values, data any) any {
+	path := values
+	if list, ok := values.([]any); ok && len(list) > 0 {
+		path = list[0]
 	}
-	return values
+	if path == nil {
+		return nil
+	}
+	return lookupVar([]any{path}, data)
 }
 
 func getVar(values, data any) any {
@@ -108,40 +114,29 @@ func getVar(values, data any) any {
 
 // lookupVar resolves an already-evaluated var path against data.
 func lookupVar(values, data any) any {
-	if values == nil {
-		if !isPrimitive(data) {
-			return nil
-		}
-		return data
-	}
-
-	if s, ok := values.(string); ok && s == "" {
-		return data
-	}
+	path := values
 
 	var _default any
 
 	if v, ok := values.([]any); ok { // syntax sugar
-		if len(v) == 0 {
-			return data
+		path = nil
+		if len(v) > 0 {
+			path = v[0]
 		}
-
 		if len(v) > 1 {
 			_default = v[1]
 		}
-
-		values = v[0]
 	}
 
-	if _, ok := values.(float64); ok {
-		values = toString(values)
+	if path == nil || path == "" {
+		return data
 	}
 
 	if data == nil {
 		return _default
 	}
 
-	rest := values.(string)
+	rest := javascript.ToString(path)
 
 	_value := data
 
