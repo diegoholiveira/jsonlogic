@@ -52,6 +52,8 @@ func ToNumber(v any) float64 {
 		}
 	case string:
 		return parseNumber(value)
+	case []any: // A list converts to a string first: [5] is 5 and [] is 0.
+		return parseNumber(ToString(value))
 	default:
 		return math.NaN()
 	}
@@ -119,6 +121,16 @@ func parseInteger(digits string, base float64) float64 {
 // unicode.IsSpace, that includes the byte order mark and excludes U+0085.
 func isSpace(r rune) bool {
 	return r == 0xFEFF || (r != 0x85 && unicode.IsSpace(r))
+}
+
+// ToPrimitive converts lists and objects to strings, which is what JavaScript does before it
+// compares them with other values. Any other value is returned unchanged.
+func ToPrimitive(value any) any {
+	switch value.(type) {
+	case []any, map[string]any:
+		return ToString(value)
+	}
+	return value
 }
 
 // ToString converts a value to a string like String() does in JavaScript.

@@ -120,6 +120,8 @@ func isEqual(values, data any) any {
 // less reference javascript implementation
 // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Less_than#description
 func less(a, b any) bool {
+	a, b = javascript.ToPrimitive(a), javascript.ToPrimitive(b)
+
 	// If both values are strings, they are compared as strings,
 	// based on the values of the Unicode code points they contain.
 	aStr, aOk := a.(string)
@@ -135,6 +137,8 @@ func less(a, b any) bool {
 // lessOrEqual is a <= b in javascript. It is not less || equals: like less, it
 // converts null to 0, so null <= 0 is true, while null == 0 is false.
 func lessOrEqual(a, b any) bool {
+	a, b = javascript.ToPrimitive(a), javascript.ToPrimitive(b)
+
 	aStr, aOk := a.(string)
 	bStr, bOk := b.(string)
 	if aOk && bOk {
@@ -150,6 +154,12 @@ func equals(a, b any) bool {
 		// if a and b is nil, return true, else return falsy
 		return a == b
 	}
+
+	// two lists or objects are not equal, even with the same items
+	if isContainer(a) && isContainer(b) {
+		return false
+	}
+	a, b = javascript.ToPrimitive(a), javascript.ToPrimitive(b)
 
 	_, aOk := a.(string)
 	_, bOk := b.(string)

@@ -24,6 +24,14 @@ func isPrimitive(obj any) bool {
 	return false
 }
 
+func isContainer(obj any) bool {
+	switch obj.(type) {
+	case []any, map[string]any:
+		return true
+	}
+	return false
+}
+
 func sameType(a, b any) bool {
 	switch a.(type) {
 	case bool:
