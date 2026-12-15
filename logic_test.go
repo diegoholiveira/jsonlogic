@@ -58,3 +58,32 @@ func TestConditionalEvaluatesRuleClauses(t *testing.T) {
 		})
 	}
 }
+
+func TestNaNIsFalsy(t *testing.T) {
+	// NaN is falsy in JavaScript, like 0, so the operators that test a value move on.
+	cases := []struct {
+		name     string
+		rule     string
+		expected string
+	}{
+		{"or falls back", `{"or": [{"*": ["x", 1]}, "fallback"]}`, `"fallback"`},
+		{"not", `{"!": [{"/": [0, 0]}]}`, `true`},
+		{"double not", `{"!!": [{"/": [0, 0]}]}`, `false`},
+		{"if", `{"if": [{"-": ["abc", 1]}, "yes", "no"]}`, `"no"`},
+		{"ternary", `{"?:": [{"%": [1, 0]}, "yes", "no"]}`, `"no"`},
+		{"filter", `{"filter": [[1, "a", 0, "2"], {"-": [{"var": ""}, 0]}]}`, `[1, "2"]`},
+		{"some", `{"some": [["a", "b"], {"-": [{"var": ""}, 0]}]}`, `false`},
+		{"all", `{"all": [[1, "a"], {"-": [{"var": ""}, 0]}]}`, `false`},
+		{"none", `{"none": [["a", "b"], {"-": [{"var": ""}, 0]}]}`, `true`},
+		{"number is truthy", `{"!!": [{"/": [1, 2]}]}`, `true`},
+		{"zero is falsy", `{"!!": [{"-": [1, 1]}]}`, `false`},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tc.rule), nil)
+			assert.NoError(t, err)
+			assert.JSONEq(t, tc.expected, string(output))
+		})
+	}
+}

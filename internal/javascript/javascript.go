@@ -66,7 +66,7 @@ func ToNumber(v any) float64 {
 
 // IsTrue checks if the provided value is considered truthy in JavaScript logic.
 // For booleans: true is truthy
-// For numbers: non-zero is truthy
+// For numbers: non-zero is truthy, but NaN is falsy as in JavaScript
 // For strings: non-empty string is truthy
 // For slices/maps: non-empty slice/map is truthy
 // Returns false for nil or any other type.
@@ -79,6 +79,7 @@ func ToNumber(v any) float64 {
 //	IsTrue([]any{1, 2, 3})     // Returns: true
 //	IsTrue(false)              // Returns: false
 //	IsTrue(float64(0))         // Returns: false
+//	IsTrue(math.NaN())         // Returns: false
 //	IsTrue("")                 // Returns: false
 //	IsTrue([]any{})            // Returns: false
 //	IsTrue(nil)                // Returns: false
@@ -87,7 +88,7 @@ func IsTrue(obj any) bool {
 	case bool:
 		return v
 	case float64:
-		return v != 0
+		return v != 0 && !math.IsNaN(v)
 	case string:
 		return len(v) > 0
 	case []any:
