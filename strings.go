@@ -10,7 +10,7 @@ import (
 func substr(values, data any) any {
 	parsed := operands(values, data)
 
-	runes := []rune(toText(javascript.At(parsed, 0)))
+	runes := []rune(javascript.ToString(javascript.At(parsed, 0)))
 	length := len(runes)
 
 	// Same as String.prototype.substr in json-logic-js: a negative start

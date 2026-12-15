@@ -350,3 +350,11 @@ func TestInAnEmptyStringLikeJS(t *testing.T) {
 		{`{"in": ["", "a"]}`, `{}`, `true`},
 	})
 }
+
+func TestSubstrOfNullLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"substr": [null, 0]}`, `{}`, `"null"`},
+		{`{"substr": [{"var": "x"}, 1, 2]}`, `{}`, `"ul"`},
+		{`{"substr": [{"var": "x"}, 0]}`, `{"x": ""}`, `""`},
+	})
+}
