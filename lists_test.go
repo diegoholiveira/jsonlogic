@@ -234,3 +234,32 @@ func TestInStringConvertsTheValueToString(t *testing.T) {
 		})
 	}
 }
+
+func TestListOperatorsTreatNonListSubjectAsEmpty(t *testing.T) {
+	// As in json-logic-js, a subject that is not a list is handled like a
+	// missing one instead of failing the whole rule.
+	data := json.RawMessage(`{"tags": "vip", "count": 3, "user": {"name": "Ana"}, "active": true}`)
+
+	cases := []struct {
+		rule     string
+		expected string
+	}{
+		{`{"filter": [{"var": "tags"}, {"==": [{"var": ""}, "vip"]}]}`, `[]`},
+		{`{"map": [{"var": "count"}, {"*": [{"var": ""}, 2]}]}`, `[]`},
+		{`{"some": [{"var": "tags"}, {"==": [{"var": ""}, "vip"]}]}`, `false`},
+		{`{"all": [{"var": "user"}, {"var": "name"}]}`, `false`},
+		{`{"none": [{"var": "active"}, {"var": ""}]}`, `true`},
+		{`{"reduce": [{"var": "count"}, {"+": [{"var": "current"}, {"var": "accumulator"}]}, 0]}`, `0`},
+		{`{"or": [{"some": [{"var": "tags"}, {"==": [{"var": ""}, "vip"]}]}, {"var": "active"}]}`, `true`},
+		{`{"some": [{"var": "missing"}, {"==": [{"var": ""}, "vip"]}]}`, `false`},
+		{`{"filter": [["vip", "new"], {"==": [{"var": ""}, "vip"]}]}`, `["vip"]`},
+	}
+
+	for _, tt := range cases {
+		t.Run(tt.rule, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tt.rule), data)
+			assert.NoError(t, err)
+			assert.JSONEq(t, tt.expected, string(output))
+		})
+	}
+}

@@ -50,12 +50,11 @@ func filter(values, data any) any {
 		return []any{}
 	}
 
-	subject := extractSubject(parsed, data)
-	if subject == nil {
+	subjectSlice, _ := extractSubject(parsed, data).([]any)
+	if subjectSlice == nil {
 		return []any{}
 	}
 
-	subjectSlice := subject.([]any)
 	subjectLen := len(subjectSlice)
 
 	// Pre-allocate result with capacity that's reasonable for filtering
@@ -81,12 +80,11 @@ func _map(values, data any) any {
 		return []any{}
 	}
 
-	subject := extractSubject(parsed, data)
-	if subject == nil {
+	subjectSlice, _ := extractSubject(parsed, data).([]any)
+	if subjectSlice == nil {
 		return []any{}
 	}
 
-	subjectSlice := subject.([]any)
 	subjectLen := len(subjectSlice)
 
 	result := make([]any, 0, subjectLen)
@@ -138,12 +136,12 @@ func reduce(values, data any) any {
 		"valueType":   valueType,
 	}
 
-	subject := extractSubject(parsed, data)
+	subject, _ := extractSubject(parsed, data).([]any)
 	if subject == nil {
 		return float64(0)
 	}
 
-	for _, value := range subject.([]any) {
+	for _, value := range subject {
 		if value == nil {
 			continue
 		}
@@ -335,14 +333,14 @@ func missingSome(values, data any) any {
 func all(values, data any) any {
 	parsed := values.([]any)
 
-	subject := extractSubject(parsed, data)
+	subject, _ := extractSubject(parsed, data).([]any)
 	if !javascript.IsTrue(subject) {
 		return false
 	}
 
 	conditions := bindVars(parsed[1], data)
 
-	for _, value := range subject.([]any) {
+	for _, value := range subject {
 		v := apply(conditions, value)
 
 		if !javascript.IsTrue(v) {
@@ -356,7 +354,7 @@ func all(values, data any) any {
 func none(values, data any) any {
 	parsed := values.([]any)
 
-	subject := extractSubject(parsed, data)
+	subject, _ := extractSubject(parsed, data).([]any)
 
 	if !javascript.IsTrue(subject) {
 		return true
@@ -364,7 +362,7 @@ func none(values, data any) any {
 
 	conditions := bindVars(parsed[1], data)
 
-	for _, value := range subject.([]any) {
+	for _, value := range subject {
 		v := apply(conditions, value)
 
 		if javascript.IsTrue(v) {
@@ -377,14 +375,14 @@ func none(values, data any) any {
 
 func some(values, data any) any {
 	parsed := values.([]any)
-	subject := extractSubject(parsed, data)
+	subject, _ := extractSubject(parsed, data).([]any)
 
 	if !javascript.IsTrue(subject) {
 		return false
 	}
 
 	conditions := bindVars(parsed[1], data)
-	for _, value := range subject.([]any) {
+	for _, value := range subject {
 		v := apply(conditions, value)
 
 		if javascript.IsTrue(v) {
