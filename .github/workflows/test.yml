@@ -31,3 +31,16 @@ jobs:
       # One report is enough: every Go version runs the same tests.
       if: matrix.go == '1.27'
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+
+  ci-ok:
+    # Required to merge into main. It stands for every Go version, so the ruleset does not change with the matrix.
+    runs-on: ubuntu-latest
+    name: ci-ok
+    needs: [test]
+    # Without always(), a failed test job would skip this one, and a skipped job counts as passed.
+    if: always()
+    steps:
+    - name: Check that the tests passed on every Go version
+      env:
+        RESULT: ${{ needs.test.result }}
+      run: test "$RESULT" = success
