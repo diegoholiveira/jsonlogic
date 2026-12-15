@@ -387,3 +387,30 @@ func TestLogWritesItsValueAsJSON(t *testing.T) {
 	assert.Contains(t, output.String(), `jsonlogic: {"a":[1,null]}`)
 	assert.True(t, jsonlogic.IsValid(strings.NewReader(`{"log": "a"}`)))
 }
+
+// These differences with json-logic-js are kept on purpose and listed in the readme.
+func TestKnownDifferencesWithJS(t *testing.T) {
+	tests := []struct {
+		name, rule, data, want, js string
+	}{
+		{"outer data first", `{"filter": [{"var": "l"}, {"var": "ok"}]}`, `{"ok": true, "l": [{"ok": false}]}`, `[{"ok": false}]`, `[]`},
+		{"outer data", `{"filter": [{"var": "l"}, {"==": [{"var": ""}, {"var": "x"}]}]}`, `{"x": 1, "l": [1, 2]}`, `[1]`, `[]`},
+		{"leading dot", `{"filter": [{"var": "l"}, {"var": ".ok"}]}`, `{"l": [{"ok": true}]}`, `[{"ok": true}]`, `[]`},
+		{"empty object", `{"!!": [{}]}`, `{}`, `false`, `true`},
+		{"many subtrahends", `{"-": [8, 2, 2]}`, `{}`, `4`, `6`},
+		{"many divisors", `{"/": [8, 2, 2]}`, `{}`, `2`, `4`},
+		{"sum of null and booleans", `{"+": [1, null, true]}`, `{}`, `2`, `null`},
+		{"list of operands", `{"min": {"var": "l"}}`, `{"l": [3, 1, 2]}`, `1`, `null`},
+		{"range", `{"in": [2, [[1, 3]]]}`, `{}`, `true`, `false`},
+		{"between with >", `{">": [10, 5, 7]}`, `{}`, `false`, `true`},
+		{"min without operands", `{"min": []}`, `{}`, `null`, `null`},
+		{"characters", `{"substr": ["👍ab", 1]}`, `{}`, `"ab"`, `"\udc4dab"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tt.rule), json.RawMessage(tt.data))
+			require.NoError(t, err)
+			assert.JSONEq(t, tt.want, string(output), "json-logic-js gives %s", tt.js)
+		})
+	}
+}
