@@ -405,6 +405,7 @@ func TestKnownDifferencesWithJS(t *testing.T) {
 		{"range", `{"in": [2, [[1, 3]]]}`, `{}`, `true`, `false`},
 		{"between with >", `{">": [10, 5, 7]}`, `{}`, `false`, `true`},
 		{"min without operands", `{"min": []}`, `{}`, `null`, `null`},
+		{"empty list", `{"==": [{"var": "l"}, {"var": "l"}]}`, `{"l": []}`, `false`, `true`},
 		{"characters", `{"substr": ["👍ab", 1]}`, `{}`, `"ab"`, `"\udc4dab"`},
 	}
 	for _, tt := range tests {

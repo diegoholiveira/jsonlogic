@@ -207,7 +207,7 @@ This library follows [json-logic-js](https://github.com/jwadhams/json-logic-js),
 | Rule | Here | json-logic-js |
 |------|------|---------------|
 | `var` inside `filter`, `all`, `some` and `none` | Reads the outer data first, then the item | Only reads the item |
-| A path that starts with a dot, like `{"var": ".age"}` | Always reads the item | Looks for an empty key |
+| A path written with a dot at the start, like `{"var": ".age"}` | Always reads the item | Looks for an empty key |
 | `{}` as a condition | False | True |
 | `-` and `/` | Take any number of operands | Use the first two |
 | `+` and `*` | Convert like `-` and `/`: `null` is 0, `true` is 1, `"5a"` is not a number | Use `parseFloat`: `null` and `true` are not numbers, `"5a"` is 5 |
@@ -215,6 +215,7 @@ This library follows [json-logic-js](https://github.com/jwadhams/json-logic-js),
 | A list of two items inside the list of `in`, like `{"in": [2, [[1, 3]]]}` | A range | An item |
 | `>` and `>=` with three operands | Between, like `<` and `<=` | Ignore the third |
 | Results that are not a number | An error when the result is JSON | `null` |
+| An empty list compared with itself, like `{"==": [{"var": "l"}, {"var": "l"}]}` with `{"l": []}` | Different, since Go cannot tell empty lists apart | Equal |
 | `substr` and the length of a string | Count Unicode characters | Count UTF-16 units |
 
 > ⚠️ **Warning**: When the outer data and the items have a key with the same name, `{"var": "active"}` inside `filter`, `all`, `some` or `none` reads the **outer** one. Write `{"var": ".active"}` to read the item.
