@@ -186,6 +186,15 @@ func scanForUnsupportedTypes(v any) error {
 	}
 }
 
+// panicError converts a recovered panic into an error. Operators panic with an error, but a
+// custom one may use any value.
+func panicError(e any) error {
+	if err, ok := e.(error); ok {
+		return err
+	}
+	return fmt.Errorf("jsonlogic: %v", e)
+}
+
 // GetJsonLogicWithSolvedVars processes a JSON Logic rule by resolving variables with actual data values.
 // It returns the rule with variables substituted but maintains the JSON Logic structure.
 //
@@ -198,7 +207,14 @@ func scanForUnsupportedTypes(v any) error {
 //   - error: error if unmarshaling or processing fails
 //
 // This is useful for debugging or when you need to see the rule with variables resolved.
-func GetJsonLogicWithSolvedVars(rule, data json.RawMessage) ([]byte, error) {
+func GetJsonLogicWithSolvedVars(rule, data json.RawMessage) (output []byte, err error) {
+	// The path of a var may be a rule, so solving the vars may panic like applying a rule does.
+	defer func() {
+		if e := recover(); e != nil {
+			err = panicError(e)
+		}
+	}()
+
 	if data == nil {
 		data = json.RawMessage("{}")
 	}
@@ -207,7 +223,7 @@ func GetJsonLogicWithSolvedVars(rule, data json.RawMessage) ([]byte, error) {
 	var _rule any
 	var _data any
 
-	err := json.Unmarshal(rule, &_rule)
+	err = json.Unmarshal(rule, &_rule)
 	if err != nil {
 		return nil, err
 	}

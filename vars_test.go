@@ -63,6 +63,43 @@ func TestGetJsonLogicWithSolvedVarsInvalidData(t *testing.T) {
 	assert.Error(t, err)
 }
 
+func TestGetJsonLogicWithSolvedVarsOfARuleThatIsNotAnObject(t *testing.T) {
+	tests := []struct{ rule, want string }{
+		{`[{"==": [{"var": "a"}, 1]}, {"var": "a"}, 5]`, `[{"==": [1, 1]}, 1, 5]`},
+		{`[]`, `[]`},
+		{`5`, `5`},
+		{`"a"`, `"a"`},
+		{`true`, `true`},
+		{`null`, `null`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.rule, func(t *testing.T) {
+			output, err := jsonlogic.GetJsonLogicWithSolvedVars(json.RawMessage(tt.rule), json.RawMessage(`{"a": 1}`))
+			assert.NoError(t, err)
+			assert.JSONEq(t, tt.want, string(output))
+		})
+	}
+}
+
+func TestGetJsonLogicWithSolvedVarsReturnsAnErrorInsteadOfPanicking(t *testing.T) {
+	jsonlogic.AddOperator("solved_vars_panic", func(values, data any) any { panic("boom") })
+
+	tests := []struct{ rule, want string }{
+		{`{"==": [{"var": {"unknown": 1}}, 1]}`, `The operator "unknown" is not supported`},
+		{`{"==": [{"var": {"solved_vars_panic": 1}}, 1]}`, `jsonlogic: boom`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.rule, func(t *testing.T) {
+			output, err := jsonlogic.GetJsonLogicWithSolvedVars(json.RawMessage(tt.rule), json.RawMessage(`{}`))
+			assert.EqualError(t, err, tt.want)
+			assert.Nil(t, output)
+		})
+	}
+
+	_, err := jsonlogic.GetJsonLogicWithSolvedVars(json.RawMessage(tests[0].rule), json.RawMessage(`{}`))
+	assert.ErrorAs(t, err, &jsonlogic.ErrInvalidOperator{})
+}
+
 func TestGetJsonLogicWithSolvedVarsNoData(t *testing.T) {
 	rule := json.RawMessage(`{"var": "foo"}`)
 	var data json.RawMessage = nil
