@@ -604,3 +604,20 @@ func TestDataInAConditionIsNotBound(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `[1]`, string(output))
 }
+
+func TestComputedPathsInAConditionAreEvaluatedOnce(t *testing.T) {
+	var lines bytes.Buffer
+	log.SetOutput(&lines)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	// Each level used to be evaluated twice: 20 nested paths logged a million lines.
+	path := `{"log": "a"}`
+	for i := 0; i < 10; i++ {
+		path = `{"var": ` + path + `}`
+	}
+
+	output, err := jsonlogic.ApplyRaw(json.RawMessage(`{"filter": [[{"a": "a"}], `+path+`]}`), json.RawMessage(`{}`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"a": "a"}]`, string(output))
+	assert.Equal(t, 1, strings.Count(lines.String(), "\n"))
+}

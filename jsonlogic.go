@@ -243,6 +243,8 @@ func parseValues(values, data any) any {
 		return apply(v, data)
 	case scopedVar:
 		return v.eval(data)
+	case evaluated:
+		return v.values
 	case *stringSet:
 		return parseValues(v.list, data)
 	}

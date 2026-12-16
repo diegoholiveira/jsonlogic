@@ -16,8 +16,15 @@ type scopedVar struct {
 	scopes []any
 }
 
+// evaluated holds the arguments of an operator that were already evaluated, so that
+// parseValues does not evaluate them again.
+type evaluated struct {
+	values any
+}
+
 func (v scopedVar) eval(item any) any {
-	path := parseValues(v.values, item)
+	values := parseValues(v.values, item)
+	path := values
 	if list, ok := path.([]any); ok {
 		path = javascript.At(list, 0)
 	}
@@ -32,7 +39,7 @@ func (v scopedVar) eval(item any) any {
 
 	// The operator gives the value of the item or the default one. It may have been replaced
 	// with AddOperator.
-	return operation("var", v.values, item)
+	return operation("var", evaluated{values}, item)
 }
 
 // bindVars makes the vars of a condition fall back to data when the item does not have them.
