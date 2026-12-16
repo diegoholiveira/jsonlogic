@@ -308,7 +308,9 @@ func TestIssue81(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	expected := `true`
+	// Both vars read the item, so the outer "B" is out of reach. json-logic-js gives true, but
+	// only because it does not support the leading dot.
+	expected := `false`
 	assert.JSONEq(t, expected, result.String())
 }
 

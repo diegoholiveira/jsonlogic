@@ -257,8 +257,10 @@ func parseValues(values, data any) any {
 		return operation(v.operator, v.values, data)
 	case map[string]any:
 		return apply(v, data)
-	case literal:
-		return v.value
+	case scopedVar:
+		return v.eval(data)
+	case evaluated:
+		return v.values
 	case *stringSet:
 		return parseValues(v.list, data)
 	}
@@ -290,10 +292,6 @@ func operands(values, data any) []any {
 }
 
 func apply(rules, data any) any {
-	if l, ok := rules.(literal); ok {
-		return l.value
-	}
-
 	ruleMap := rules.(map[string]any)
 
 	// A map with more than 1 key counts as a primitive so it's time to end recursion.

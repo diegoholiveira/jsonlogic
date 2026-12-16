@@ -131,14 +131,14 @@ func TestAllSeesOuterDataVar(t *testing.T) {
 // The condition mixes {"var":".B"} (current element's field) with {"var":"B"} (outer data).
 // The bug resolves both against the element, making {"var":"B"} shadow the outer value
 // and causing the != to evaluate as 1!=1 (false) instead of 1!=2 (true).
-func TestAllSeesOuterDataVarWithRelativeElementVar(t *testing.T) {
+func TestAllReadsTheItemWithAndWithoutLeadingDot(t *testing.T) {
 	rule := strings.NewReader(`{"all": [{"var": "A"}, {"!=": [{"var": ".B"}, {"var": "B"}]}]}`)
 	data := strings.NewReader(`{"A": [{"B": 1}, {"B": 1}], "B": 2}`)
 
 	var result bytes.Buffer
 	err := jsonlogic.Apply(rule, data, &result)
 	assert.NoError(t, err)
-	assert.JSONEq(t, `true`, result.String())
+	assert.JSONEq(t, `false`, result.String())
 }
 
 func TestArrayOperatorsCompareItemsWithOuterValues(t *testing.T) {

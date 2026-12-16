@@ -206,8 +206,8 @@ This library follows [json-logic-js](https://github.com/jwadhams/json-logic-js),
 
 | Rule | Here | json-logic-js |
 |------|------|---------------|
-| `var` inside `filter`, `all`, `some` and `none` | Reads the outer data first, then the item | Only reads the item |
-| A path written with a dot at the start, like `{"var": ".age"}` | Always reads the item | Looks for an empty key |
+| `var` inside `filter`, `all`, `some` and `none` | Reads the item first, then the outer data | Only reads the item |
+| A path written with a dot at the start, like `{"var": ".age"}` | Only reads the item | Looks for an empty key |
 | `{}` as a condition | False | True |
 | `-` and `/` | Take any number of operands | Use the first two |
 | `+` and `*` | Convert like `-` and `/`: `null` is 0, `true` is 1, `"5a"` is not a number | Use `parseFloat`: `null` and `true` are not numbers, `"5a"` is 5 |
@@ -216,9 +216,11 @@ This library follows [json-logic-js](https://github.com/jwadhams/json-logic-js),
 | `>` and `>=` with three operands | Between, like `<` and `<=` | Ignore the third |
 | Results that are not a number | An error when the result is JSON | `null` |
 | An empty list compared with itself, like `{"==": [{"var": "l"}, {"var": "l"}]}` with `{"l": []}` | Different, since Go cannot tell empty lists apart | Equal |
+| `missing_some` with a single key instead of a list, like `{"missing_some": [1, "name"]}` | The same as a list with that key | Counts the characters of the key as if they were keys |
+| A `var` whose path is computed and gives an empty list | The whole data | `null` |
 | `substr` and the length of a string | Count Unicode characters | Count UTF-16 units |
 
-> ⚠️ **Warning**: When the outer data and the items have a key with the same name, `{"var": "active"}` inside `filter`, `all`, `some` or `none` reads the **outer** one. Write `{"var": ".active"}` to read the item.
+> ⚠️ **Warning**: When an item does not have the key, or the whole path, `{"var": "active"}` inside `filter`, `all`, `some` or `none` reads `active` from the outer data. Write `{"var": ".active"}` to read only the item. When both have the key, the outer value cannot be read there, so give it another name.
 
 ## Custom Operators (Non-standard)
 

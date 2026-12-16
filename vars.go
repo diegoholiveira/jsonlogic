@@ -8,31 +8,76 @@ import (
 	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
 )
 
-// literal wraps a value bound from data by bindVars; evaluating it returns the
-// value unchanged.
-type literal struct {
-	value any
+// scopedVar is a var in the condition of filter, all, some or none. It reads the item and,
+// when the item does not have it, each of the scopes around the item.
+type scopedVar struct {
+	values any
+	// scopes holds the data around the item, from the innermost to the outermost.
+	scopes []any
+}
+
+// evaluated holds the arguments of an operator that were already evaluated, so that
+// parseValues does not evaluate them again.
+type evaluated struct {
+	values any
+}
+
+func (v scopedVar) eval(item any) any {
+	values := parseValues(v.values, item)
+	path := values
+	if list, ok := path.([]any); ok {
+		path = nil
+		if len(list) > 0 {
+			path = list[0]
+		}
+	}
+
+	if _, found := lookupPath(path, item); !found {
+		for _, scope := range v.scopes {
+			if value, found := lookupPath(path, scope); found && isKeyOf(scope, path) {
+				return value
+			}
+		}
+	}
+
+	// The operator gives the value of the item or the default one. It may have been replaced
+	// with AddOperator.
+	return operation("var", evaluated{values}, item)
+}
+
+// bindVars makes the vars of a condition fall back to data when the item does not have them.
+// Inside the condition of another filter, all, some or none, data is the item around.
+func bindVars(values, data any) any {
+	switch v := values.(type) {
+	case scopedVar:
+		return scopedVar{values: bindVars(v.values, data), scopes: append([]any{data}, v.scopes...)}
+	case []any:
+		bound := make([]any, len(v))
+		for i, item := range v {
+			bound[i] = bindVars(item, data)
+		}
+		return bound
+	case map[string]any:
+		for operator, arguments := range v {
+			// apply treats maps with many keys as values, and so are the ones without an operator.
+			if len(v) > 1 || !isOperator(operator) || (operator == "var" && readsItem(arguments)) {
+				return v
+			}
+			bound := bindVars(arguments, data)
+			if operator == "var" {
+				return scopedVar{values: bound, scopes: []any{data}}
+			}
+			return map[string]any{operator: bound}
+		}
+	}
+	return values
 }
 
 // solveVars substitutes resolved vars into the rule for display. Use bindVars
 // for logic that will be evaluated.
 func solveVars(values, data any) any {
-	return resolveVars(values, data, false)
-}
-
-// bindVars substitutes outer-scope vars into logic that will be evaluated
-// against another scope, wrapping non-primitive values in literal.
-func bindVars(values, data any) any {
-	return resolveVars(values, data, true)
-}
-
-func resolveVars(values, data any, bind bool) any {
 	if m, ok := values.(map[string]any); ok {
 		if len(m) == 0 {
-			return m
-		}
-		// apply treats multi-key maps as values.
-		if bind && len(m) > 1 {
 			return m
 		}
 		logic := map[string]any{}
@@ -44,22 +89,14 @@ func resolveVars(values, data any, bind bool) any {
 					continue
 				}
 
-				var val any
-				if bind {
-					val = lookupOuterVar(parseValues(value, data), data)
-				} else {
-					val = getVar(value, data)
-				}
+				val := getVar(value, data)
 				if val != nil {
-					if bind && !isPrimitive(val) {
-						return literal{value: val}
-					}
 					return val
 				}
 
 				logic["var"] = value
 			} else {
-				logic[key] = resolveVars(value, data, bind)
+				logic[key] = solveArguments(key, value, data)
 			}
 		}
 
@@ -73,13 +110,99 @@ func resolveVars(values, data any, bind bool) any {
 		logic := make([]any, 0, len(s))
 
 		for _, value := range s {
-			logic = append(logic, resolveVars(value, data, bind))
+			logic = append(logic, solveVars(value, data))
 		}
 
 		return logic
 	}
 
 	return values
+}
+
+// solveArguments is solveVars for the arguments of an operator.
+func solveArguments(operator string, arguments, data any) any {
+	args, ok := arguments.([]any)
+	if !ok || len(args) < 2 {
+		return solveVars(arguments, data)
+	}
+
+	switch operator {
+	case "filter", "all", "some", "none":
+		solved := make([]any, len(args))
+		for i, arg := range args {
+			if i == 1 {
+				solved[i] = solveCondition(arg, solved[0], data)
+			} else {
+				solved[i] = solveVars(arg, data)
+			}
+		}
+		return solved
+	}
+	return solveVars(arguments, data)
+}
+
+// solveCondition substitutes the vars of a condition that read the outer data for every item.
+// The other ones stay as they are, because their value depends on the item.
+func solveCondition(values, subject, data any) any {
+	items, ok := subject.([]any)
+	if !ok {
+		return values // the items are not known without evaluating the rule
+	}
+
+	switch v := values.(type) {
+	case []any:
+		solved := make([]any, len(v))
+		for i, value := range v {
+			solved[i] = solveCondition(value, subject, data)
+		}
+		return solved
+	case map[string]any:
+		for operator, arguments := range v {
+			if len(v) > 1 || !isOperator(operator) {
+				return v
+			}
+			switch operator {
+			case "var":
+				return solveConditionVar(v, items, data)
+			case "filter", "map", "reduce", "all", "some", "none":
+				return v // its vars also read the items of another list
+			}
+			return map[string]any{operator: solveCondition(arguments, subject, data)}
+		}
+	}
+	return values
+}
+
+// solveConditionVar returns the outer value of a var, or the var itself when it may read an item.
+func solveConditionVar(rule map[string]any, items []any, data any) any {
+	path := rule["var"]
+	if readsItem(path) {
+		return rule
+	}
+	if list, ok := path.([]any); ok {
+		path = list[0]
+	}
+	if isContainer(path) {
+		return rule
+	}
+
+	for _, item := range items {
+		if m, ok := item.(map[string]any); ok && len(m) == 1 {
+			for key := range m {
+				if isOperator(key) {
+					return rule // a rule in a literal list
+				}
+			}
+		}
+		if _, found := lookupPath(path, item); found {
+			return rule
+		}
+	}
+
+	if value, _ := lookupPath(path, data); value != nil && isKeyOf(data, path) {
+		return value
+	}
+	return rule
 }
 
 // readsItem reports whether the arguments of a var in the rule always read the item that is
@@ -93,19 +216,6 @@ func readsItem(values any) bool {
 	}
 	s, ok := values.(string)
 	return values == nil || (ok && (s == "" || strings.HasPrefix(s, ".")))
-}
-
-// lookupOuterVar resolves the evaluated arguments of a var against the outer data. It gives
-// nil when the var is not there: the item may have it, so it is too soon for the default.
-func lookupOuterVar(values, data any) any {
-	path := values
-	if list, ok := values.([]any); ok && len(list) > 0 {
-		path = list[0]
-	}
-	if path == nil || !isKeyOf(data, path) {
-		return nil
-	}
-	return lookupVar([]any{path}, data)
 }
 
 // isKeyOf reports whether a condition may read a path from the outer data. The length of an
@@ -140,17 +250,21 @@ func lookupVar(values, data any) any {
 		}
 	}
 
-	if path == nil || path == "" {
-		return data
+	if value, found := lookupPath(path, data); found {
+		return value
 	}
+	return _default
+}
 
-	if data == nil {
-		return _default
+// lookupPath resolves a path, which may be of any type, against data.
+func lookupPath(path, data any) (value any, found bool) {
+	if path == nil || path == "" {
+		return data, true
 	}
 
 	rest := javascript.ToString(path)
 
-	_value := data
+	value = data
 
 	for more := true; more; {
 		var part string
@@ -159,13 +273,12 @@ func lookupVar(values, data any) any {
 			continue
 		}
 
-		var found bool
-		if _value, found = property(_value, part); !found {
-			return _default
+		if value, found = property(value, part); !found {
+			return nil, false
 		}
 	}
 
-	return _value
+	return value, data != nil
 }
 
 // property returns the property of a value with the given name, like value[name] in
@@ -208,7 +321,7 @@ func solveVarsBackToJsonLogic(rule, data any) (json.RawMessage, error) {
 	result := make(map[string]any)
 
 	for operator, values := range ruleMap {
-		result[operator] = solveVars(values, data)
+		result[operator] = solveArguments(operator, values, data)
 	}
 
 	return marshalUnescaped(result)

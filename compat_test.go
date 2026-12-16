@@ -394,7 +394,6 @@ func TestKnownDifferencesWithJS(t *testing.T) {
 	tests := []struct {
 		name, rule, data, want, js string
 	}{
-		{"outer data first", `{"filter": [{"var": "l"}, {"var": "ok"}]}`, `{"ok": true, "l": [{"ok": false}]}`, `[{"ok": false}]`, `[]`},
 		{"outer data", `{"filter": [{"var": "l"}, {"==": [{"var": ""}, {"var": "x"}]}]}`, `{"x": 1, "l": [1, 2]}`, `[1]`, `[]`},
 		{"leading dot", `{"filter": [{"var": "l"}, {"var": ".ok"}]}`, `{"l": [{"ok": true}]}`, `[{"ok": true}]`, `[]`},
 		{"empty object", `{"!!": [{}]}`, `{}`, `false`, `true`},
@@ -406,6 +405,8 @@ func TestKnownDifferencesWithJS(t *testing.T) {
 		{"between with >", `{">": [10, 5, 7]}`, `{}`, `false`, `true`},
 		{"min without operands", `{"min": []}`, `{}`, `null`, `null`},
 		{"empty list", `{"==": [{"var": "l"}, {"var": "l"}]}`, `{"l": []}`, `false`, `true`},
+		{"one key in missing_some", `{"missing_some": [1, "name"]}`, `{}`, `["name"]`, `[]`},
+		{"empty list as a path", `{"var": [{"var": "x"}]}`, `{"x": []}`, `{"x": []}`, `null`},
 		{"characters", `{"substr": ["👍ab", 1]}`, `{}`, `"ab"`, `"\udc4dab"`},
 	}
 	for _, tt := range tests {
@@ -548,4 +549,91 @@ func TestSubstrLengthLikeJS(t *testing.T) {
 		{`{"substr": ["hello", 1, 2.9]}`, `{}`, `"el"`},
 		{`{"substr": ["hello", 1, "x"]}`, `{}`, `""`},
 	})
+}
+
+// The outer data has a key with the same name as a key of the items.
+func TestVarReadsTheItemBeforeTheOuterDataLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"filter": [{"var": "l"}, {"==": [{"var": "active"}, true]}]}`, `{"active": true, "l": [{"active": true}, {"active": false}]}`, `[{"active": true}]`},
+		{`{"all": [{"var": "l"}, {">": [{"var": "price"}, 10]}]}`, `{"price": 50, "l": [{"price": 1}]}`, `false`},
+		{`{"some": [{"var": "l"}, {">": [{"var": "price"}, 10]}]}`, `{"price": 5, "l": [{"price": 100}]}`, `true`},
+		{`{"none": [{"var": "l"}, {"==": [{"var": "id"}, 1]}]}`, `{"id": 1, "l": [{"id": 2}]}`, `true`},
+		{`{"filter": [{"var": "l"}, {"var": "a.b"}]}`, `{"a": {"b": 1}, "l": [{"a": {"b": 0}}]}`, `[]`},
+		{`{"filter": [{"var": "l"}, {"var": "active"}]}`, `{"active": true, "l": [{"active": null}]}`, `[]`},
+		{`{"filter": [{"var": "l"}, {"var": ["active", true]}]}`, `{"active": true, "l": [{"active": false}]}`, `[]`},
+		{`{"filter": [{"var": ""}, {">": [{"var": "length"}, 1]}]}`, `["a", "bc"]`, `["bc"]`},
+		{`{"filter": [{"var": "l"}, {"var": {"var": "key"}}]}`, `{"key": "x", "x": true, "l": [{"key": "y", "y": 0}]}`, `[]`},
+		{`{"filter": [{"var": "l"}, {"some": [{"var": "tags"}, {"==": [{"var": "n"}, 1]}]}]}`, `{"n": 1, "tags": [{"n": 1}], "l": [{"n": 1, "tags": [{"n": 2}]}]}`, `[]`},
+		{`{"filter": [{"var": "l"}, {"reduce": [{"var": "v"}, {"+": [{"var": "current"}, {"var": "accumulator"}]}, 0]}]}`, `{"current": 5, "accumulator": 5, "l": [{"v": [0, 0]}]}`, `[]`},
+		{`{"some": [{"var": "l"}, {"in": [2, {"map": [{"var": "v"}, {"var": "x"}]}]}]}`, `{"x": 2, "l": [{"v": [{"x": 1}]}]}`, `false`},
+	})
+}
+
+// Not in json-logic-js, where a condition only reads the item.
+func TestVarReadsTheOuterDataWhenTheItemDoesNotHaveIt(t *testing.T) {
+	tests := []struct{ name, rule, data, want string }{
+		{"missing in the item", `{"filter": [{"var": "l"}, {"==": [{"var": "id"}, {"var": "wanted"}]}]}`, `{"wanted": 1, "l": [{"id": 1}, {"id": 2}]}`, `[{"id": 1}]`},
+		{"item is not an object", `{"all": [{"var": "l"}, {"<": [{"var": ""}, {"var": "max"}]}]}`, `{"max": 5, "l": [1, 2]}`, `true`},
+		{"before the default value", `{"filter": [{"var": "l"}, {"==": [{"var": ["x", 9]}, 1]}]}`, `{"x": 1, "l": [{}, {"x": 2}]}`, `[{}]`},
+		{"default value", `{"some": [{"var": "l"}, {"==": [{"var": ["x", 9]}, 9]}]}`, `{"l": [{}]}`, `true`},
+		{"leading dot", `{"filter": [{"var": "l"}, {"var": ".x"}]}`, `{"x": 1, "l": [{}, {"x": 2}]}`, `[{"x": 2}]`},
+		{"list that looks like a rule", `{"filter": [{"var": "l"}, {"in": [{"var": ""}, {"var": "list"}]}]}`, `{"l": ["ab", "c"], "list": [{"cat": ["a", "b"]}, "c"]}`, `["c"]`},
+		{
+			"nested, from the item around",
+			`{"filter": [{"var": "l"}, {"some": [{"var": "v"}, {">": [{"var": ""}, {"var": "min"}]}]}]}`,
+			`{"min": 0, "l": [{"min": 5, "v": [1]}, {"min": 0, "v": [1]}]}`, `[{"min": 0, "v": [1]}]`,
+		},
+		{
+			"nested, from the outer data",
+			`{"filter": [{"var": "l"}, {"some": [{"var": "v"}, {">": [{"var": ""}, {"var": "min"}]}]}]}`,
+			`{"min": 2, "l": [{"v": [1]}, {"v": [3]}]}`, `[{"v": [3]}]`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tt.rule), json.RawMessage(tt.data))
+			require.NoError(t, err)
+			assert.JSONEq(t, tt.want, string(output))
+		})
+	}
+}
+
+func TestDataInAConditionIsNotBound(t *testing.T) {
+	rule := json.RawMessage(`{"filter": [[1], {"map": [[{"x": {"var": "a"}}], {"var": "x"}]}]}`)
+	output, err := jsonlogic.ApplyRaw(rule, json.RawMessage(`{"a": 1}`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `[1]`, string(output))
+}
+
+func TestComputedPathsInAConditionAreEvaluatedOnce(t *testing.T) {
+	var lines bytes.Buffer
+	log.SetOutput(&lines)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	// Each level used to be evaluated twice: 20 nested paths logged a million lines.
+	path := `{"log": "a"}`
+	for i := 0; i < 10; i++ {
+		path = `{"var": ` + path + `}`
+	}
+
+	output, err := jsonlogic.ApplyRaw(json.RawMessage(`{"filter": [[{"a": "a"}], `+path+`]}`), json.RawMessage(`{}`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"a": "a"}]`, string(output))
+	assert.Equal(t, 1, strings.Count(lines.String(), "\n"))
+}
+
+func TestAnEmptyListAsAPathInAConditionReadsTheItem(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"filter": [{"var": "l"}, {"var": {"var": "e"}}]}`, `{"e": [], "undefined": false, "l": [1]}`, `[1]`},
+	})
+}
+
+func TestSolvedVarsDoNotReadTheLengthOfTheOuterList(t *testing.T) {
+	rule := `{"some": [{"var": ""}, {">": [{"var": "length"}, 1]}]}`
+	solved, err := jsonlogic.GetJsonLogicWithSolvedVars(json.RawMessage(rule), json.RawMessage(`[{"n": 1, "m": 1}, {"n": 2, "m": 2}]`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"some": [{"var": ""}, {">": [{"var": "length"}, 1]}]}`, string(solved))
+	solved, err = jsonlogic.GetJsonLogicWithSolvedVars(json.RawMessage(`{"some": [[1, 2], {">": [{"var": "length"}, 1]}]}`), json.RawMessage(`[3, 4]`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"some": [[1, 2], {">": [{"var": "length"}, 1]}]}`, string(solved))
 }
