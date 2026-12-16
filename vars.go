@@ -158,13 +158,20 @@ func lookupVar(values, data any) any {
 }
 
 func solveVarsBackToJsonLogic(rule, data any) (json.RawMessage, error) {
-	ruleMap := rule.(map[string]any)
+	ruleMap, ok := rule.(map[string]any)
+	if !ok {
+		return marshalUnescaped(solveVars(rule, data))
+	}
 	result := make(map[string]any)
 
 	for operator, values := range ruleMap {
 		result[operator] = solveVars(values, data)
 	}
 
+	return marshalUnescaped(result)
+}
+
+func marshalUnescaped(result any) (json.RawMessage, error) {
 	resultJson, err := json.Marshal(result)
 	if err != nil {
 		return nil, err
