@@ -140,10 +140,23 @@ func lessOrEqual(a, b any) bool {
 
 // strictEquals is a === b in javascript.
 func strictEquals(a, b any) bool {
-	// Values of different types are not equal, so only two containers need more than ==.
-	if isContainer(a) && isContainer(b) {
+	switch a.(type) {
+	case nil, bool, float64, string:
+		return a == b
+	case []any, map[string]any:
 		return sameContainer(a, b)
 	}
+	return sameValue(a, b)
+}
+
+// sameValue compares values of types that only a custom operator can give. Go panics when it
+// compares some of them, such as []string: they are never equal.
+func sameValue(a, b any) (same bool) {
+	defer func() {
+		if recover() != nil {
+			same = false
+		}
+	}()
 	return a == b
 }
 

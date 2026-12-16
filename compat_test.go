@@ -521,3 +521,18 @@ func TestTooManyNestedLevelsGiveAnError(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, nested, string(output))
 }
+
+func TestStrictEqualityOfOtherGoTypes(t *testing.T) {
+	jsonlogic.AddOperator("compat_strings", func(values, data any) any { return []string{"a"} })
+	list := map[string]any{"compat_strings": nil}
+
+	for operator, want := range map[string]any{"===": false, "!==": true} {
+		result, err := jsonlogic.ApplyInterface(map[string]any{operator: []any{list, list}}, nil)
+		require.NoError(t, err)
+		assert.Equal(t, want, result)
+	}
+
+	result, err := jsonlogic.ApplyInterface(map[string]any{"in": []any{list, map[string]any{"merge": []any{list}}}}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, false, result)
+}
