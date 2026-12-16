@@ -483,3 +483,13 @@ func TestNegativeZeroInTheOutput(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, math.Signbit(result.(float64)))
 }
+
+func TestConditionsDoNotReadTheLengthOfTheOuterListLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"some": [{"var": ""}, {">": [{"var": "length"}, 1]}]}`, `[{"name": "a"}, {"name": "b"}]`, `false`},
+		{`{"filter": [{"var": ""}, {"==": [{"var": "length"}, 5]}]}`, `[{"length": 5}, {"length": 7}]`, `[{"length": 5}]`},
+		{`{"filter": [{"var": ""}, {"==": [{"var": ["length", "none"]}, "none"]}]}`, `[{"name": "a"}]`, `[{"name": "a"}]`},
+		{`{"some": [[1, 2], {"var": "0"}]}`, `"abc"`, `false`},
+		{`{"some": [[1, 2], {"var": "length"}]}`, `"abc"`, `false`},
+	})
+}

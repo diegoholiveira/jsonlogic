@@ -102,10 +102,22 @@ func lookupOuterVar(values, data any) any {
 	if list, ok := values.([]any); ok && len(list) > 0 {
 		path = list[0]
 	}
-	if path == nil {
+	if path == nil || !isKeyOf(data, path) {
 		return nil
 	}
 	return lookupVar([]any{path}, data)
+}
+
+// isKeyOf reports whether a condition may read a path from the outer data. The length of an
+// outer list and the characters of an outer string are not keys that someone wrote there.
+func isKeyOf(data, path any) bool {
+	switch data.(type) {
+	case string:
+		return false
+	case []any:
+		return path != "length"
+	}
+	return true
 }
 
 func getVar(values, data any) any {
