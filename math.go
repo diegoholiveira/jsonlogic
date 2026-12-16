@@ -42,8 +42,21 @@ func sum(values, data any) any {
 }
 
 func minus(values, data any) any {
-	parsed, ok := parseValues(values, data).([]any)
-	if !ok || len(parsed) == 0 {
+	parsedValues := parseValues(values, data)
+
+	parsed, ok := parsedValues.([]any)
+	if !ok {
+		// A single operand, e.g. {"-": 5} or {"-": {"var": "a"}}: negate it, as
+		// the reference implementation does when no second operand is given.
+		negated := -toNumber(parsedValues)
+		if negated == 0 {
+			// Keep -0 out of the output, as JSON.stringify does.
+			return float64(0)
+		}
+		return negated
+	}
+
+	if len(parsed) == 0 {
 		return float64(0)
 	}
 

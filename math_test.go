@@ -99,6 +99,10 @@ func TestArithmeticCoercion(t *testing.T) {
 		{name: "plus case 22 null", rule: `{ "+": null }`, want: `0`},
 		{name: "plus case 24 invalid string", rule: `{ "+": ["Hey", 1] }`, wantErr: "NaN"},
 		{name: "plus case 28 invalid scalar string", rule: `{ "+": "Hello" }`, wantErr: "NaN"},
+		{name: "minus scalar", rule: `{ "-": 5 }`, want: `-5`},
+		{name: "minus scalar true", rule: `{ "-": true }`, want: `-1`},
+		{name: "minus scalar null", rule: `{ "-": null }`, want: `0`},
+		{name: "minus invalid scalar string", rule: `{ "-": "Hello" }`, wantErr: "NaN"},
 	}
 
 	for _, tt := range tests {
@@ -115,4 +119,16 @@ func TestArithmeticCoercion(t *testing.T) {
 			assert.JSONEq(t, tt.want, string(output))
 		})
 	}
+}
+
+func TestMinusWithVariableOperand(t *testing.T) {
+	rule := json.RawMessage(`{ "-": { "var": "a" } }`)
+	data := json.RawMessage(`{ "a": 5 }`)
+
+	output, err := jsonlogic.ApplyRaw(rule, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assert.JSONEq(t, "-5", string(output))
 }
