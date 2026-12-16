@@ -93,7 +93,7 @@ func solveVars(values, data any) any {
 
 				logic["var"] = value
 			} else {
-				logic[key] = solveVars(value, data)
+				logic[key] = solveArguments(key, value, data)
 			}
 		}
 
@@ -114,6 +114,92 @@ func solveVars(values, data any) any {
 	}
 
 	return values
+}
+
+// solveArguments is solveVars for the arguments of an operator.
+func solveArguments(operator string, arguments, data any) any {
+	args, ok := arguments.([]any)
+	if !ok || len(args) < 2 {
+		return solveVars(arguments, data)
+	}
+
+	switch operator {
+	case "filter", "all", "some", "none":
+		solved := make([]any, len(args))
+		for i, arg := range args {
+			if i == 1 {
+				solved[i] = solveCondition(arg, solved[0], data)
+			} else {
+				solved[i] = solveVars(arg, data)
+			}
+		}
+		return solved
+	}
+	return solveVars(arguments, data)
+}
+
+// solveCondition substitutes the vars of a condition that read the outer data for every item.
+// The other ones stay as they are, because their value depends on the item.
+func solveCondition(values, subject, data any) any {
+	items, ok := subject.([]any)
+	if !ok {
+		return values // the items are not known without evaluating the rule
+	}
+
+	switch v := values.(type) {
+	case []any:
+		solved := make([]any, len(v))
+		for i, value := range v {
+			solved[i] = solveCondition(value, subject, data)
+		}
+		return solved
+	case map[string]any:
+		for operator, arguments := range v {
+			if len(v) > 1 || !isOperator(operator) {
+				return v
+			}
+			switch operator {
+			case "var":
+				return solveConditionVar(v, items, data)
+			case "filter", "map", "reduce", "all", "some", "none":
+				return v // its vars also read the items of another list
+			}
+			return map[string]any{operator: solveCondition(arguments, subject, data)}
+		}
+	}
+	return values
+}
+
+// solveConditionVar returns the outer value of a var, or the var itself when it may read an item.
+func solveConditionVar(rule map[string]any, items []any, data any) any {
+	path := rule["var"]
+	if readsItem(path) {
+		return rule
+	}
+	if list, ok := path.([]any); ok {
+		path = list[0]
+	}
+	if isContainer(path) {
+		return rule
+	}
+
+	for _, item := range items {
+		if m, ok := item.(map[string]any); ok && len(m) == 1 {
+			for key := range m {
+				if isOperator(key) {
+					return rule // a rule in a literal list
+				}
+			}
+		}
+		if _, found := lookupPath(path, item); found {
+			return rule
+		}
+	}
+
+	if value, _ := lookupPath(path, data); value != nil {
+		return value
+	}
+	return rule
 }
 
 // readsItem reports whether the arguments of a var in the rule always read the item that is
@@ -229,7 +315,7 @@ func solveVarsBackToJsonLogic(rule, data any) (json.RawMessage, error) {
 	result := make(map[string]any)
 
 	for operator, values := range ruleMap {
-		result[operator] = solveVars(values, data)
+		result[operator] = solveArguments(operator, values, data)
 	}
 
 	resultJson, err := json.Marshal(result)

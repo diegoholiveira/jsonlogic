@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	jsonlogic "github.com/diegoholiveira/jsonlogic/v3"
 )
@@ -208,6 +209,48 @@ func TestMissingTreatsEmptyStringAsMissing(t *testing.T) {
 			output, err := jsonlogic.ApplyRaw(json.RawMessage(tc.rule), data)
 			assert.NoError(t, err)
 			assert.JSONEq(t, tc.expected, string(output))
+		})
+	}
+}
+
+func TestSolvedVarsOfAConditionKeepTheVarsOfTheItems(t *testing.T) {
+	tests := []struct{ name, rule, data, want string }{
+		{
+			"an item has it", `{"filter": [{"var": "l"}, {"==": [{"var": "ok"}, true]}]}`,
+			`{"ok": true, "l": [{"ok": true}, {"ok": false}, {}]}`,
+			`{"filter": [[{"ok": true}, {"ok": false}, {}], {"==": [{"var": "ok"}, true]}]}`,
+		},
+		{
+			"only the outer data has it", `{"some": [{"var": "l"}, {"==": [{"var": "id"}, {"var": "wanted"}]}]}`,
+			`{"wanted": 2, "l": [{"id": 1}, {"id": 2}]}`,
+			`{"some": [[{"id": 1}, {"id": 2}], {"==": [{"var": "id"}, 2]}]}`,
+		},
+		{
+			"default value", `{"all": [{"var": "l"}, {"var": ["x", 5]}]}`,
+			`{"l": [{"x": 0}]}`, `{"all": [[{"x": 0}], {"var": ["x", 5]}]}`,
+		},
+		{
+			"items not known", `{"none": [{"merge": [{"var": "l"}]}, {"var": "ok"}]}`,
+			`{"ok": true, "l": [{"ok": false, "n": 1}]}`, `{"none": [{"merge": [[{"ok": false, "n": 1}]]}, {"var": "ok"}]}`,
+		},
+		{
+			"nested condition", `{"filter": [{"var": "l"}, {"some": [{"var": "v"}, {"==": [{"var": "n"}, {"var": "x"}]}]}]}`,
+			`{"n": 1, "x": 1, "l": [{"v": [{"n": 2}]}]}`,
+			`{"filter": [[{"v": [{"n": 2}]}], {"some": [{"var": "v"}, {"==": [{"var": "n"}, {"var": "x"}]}]}]}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			solved, err := jsonlogic.GetJsonLogicWithSolvedVars(json.RawMessage(tt.rule), json.RawMessage(tt.data))
+			require.NoError(t, err)
+			assert.JSONEq(t, tt.want, string(solved))
+
+			// The solved rule gives the same result as the original one.
+			want, err := jsonlogic.ApplyRaw(json.RawMessage(tt.rule), json.RawMessage(tt.data))
+			require.NoError(t, err)
+			got, err := jsonlogic.ApplyRaw(solved, json.RawMessage(tt.data))
+			require.NoError(t, err)
+			assert.JSONEq(t, string(want), string(got))
 		})
 	}
 }
