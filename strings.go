@@ -32,14 +32,14 @@ func substr(values, data any) any {
 	}
 
 	to := length
-	if len(parsed) == 3 {
-		n := math.Trunc(toNumber(parsed[2]))
+	if len(parsed) > 2 {
+		n := toNumber(parsed[2])
 		switch {
 		case math.IsNaN(n), n <= -float64(length-from):
 			return ""
 		case n < 0:
 			// a negative length drops that many characters from the end
-			to = length + int(n)
+			to = from + int(float64(length-from)+n)
 		case n < float64(length-from):
 			to = from + int(n)
 		}

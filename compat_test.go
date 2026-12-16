@@ -536,3 +536,15 @@ func TestStrictEqualityOfOtherGoTypes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, false, result)
 }
+
+func TestSubstrLengthLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"substr": ["abcdef", 1, 2, 9]}`, `{}`, `"bc"`},
+		{`{"substr": ["hello", 0, -0.5]}`, `{}`, `"hell"`},
+		{`{"substr": ["hello", 1, -1.5]}`, `{}`, `"el"`},
+		{`{"substr": ["hello", 1, -4]}`, `{}`, `""`},
+		{`{"substr": ["hello", 1, -3.5]}`, `{}`, `""`},
+		{`{"substr": ["hello", 1, 2.9]}`, `{}`, `"el"`},
+		{`{"substr": ["hello", 1, "x"]}`, `{}`, `""`},
+	})
+}
