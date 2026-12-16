@@ -1,5 +1,10 @@
 package jsonlogic
 
+import (
+	"errors"
+	"reflect"
+)
+
 // containsAll checks if all elements in the second array exist in the first array.
 // Returns true if every element of the required array is found in the search array.
 //
@@ -124,25 +129,48 @@ func containsElement(slice []any, element any) bool {
 	return false
 }
 
-// isEqualValue compares two values with type coercion for numbers.
+// isEqualValue compares two values without converting them. Lists and objects are equal when
+// they have the same content.
 func isEqualValue(a, b any) bool {
-	// Direct equality check
-	if a == b {
+	return sameContent(a, b, 0)
+}
+
+// maxNestedLevels is ten times the levels that encoding/json accepts. Going much deeper would
+// overflow the stack, which ends the process.
+const maxNestedLevels = 100_000
+
+func sameContent(a, b any, level int) bool {
+	if level > maxNestedLevels {
+		panic(errors.New("jsonlogic: the value has too many nested levels"))
+	}
+
+	switch a := a.(type) {
+	case nil, bool, float64, string:
+		return a == b
+	case []any:
+		b, ok := b.([]any)
+		if !ok || len(a) != len(b) {
+			return false
+		}
+		for i := range a {
+			if !sameContent(a[i], b[i], level+1) {
+				return false
+			}
+		}
+		return true
+	case map[string]any:
+		b, ok := b.(map[string]any)
+		if !ok || len(a) != len(b) {
+			return false
+		}
+		for key, value := range a {
+			other, found := b[key]
+			if !found || !sameContent(value, other, level+1) {
+				return false
+			}
+		}
 		return true
 	}
-
-	// Handle number comparison with type coercion
-	aNum, aIsNum := a.(float64)
-	bNum, bIsNum := b.(float64)
-	if aIsNum && bIsNum {
-		return aNum == bNum
-	}
-
-	aStr, aIsStr := a.(string)
-	bStr, bIsStr := b.(string)
-	if aIsStr && bIsStr {
-		return aStr == bStr
-	}
-
-	return false
+	// a type that only a custom operator can give
+	return reflect.DeepEqual(a, b)
 }

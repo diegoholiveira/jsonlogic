@@ -210,6 +210,8 @@ How this applies depends on where the value comes from:
 | `contains_any` | Returns `true` if **any** element in the second array exists in the first array | `{"contains_any": [["a","b"], ["x","a"]]}` → `true` |
 | `contains_none` | Returns `true` if **no** elements in the second array exist in the first array | `{"contains_none": [["a","b"], ["x","y"]]}` → `true` |
 
+Values are compared without conversion, so `1` and `"1"` are different. Objects and lists are equal when they have the same content.
+
 # License
 
 This project is licensed under the MIT License - see [LICENSE](./LICENSE) for details.
