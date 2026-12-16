@@ -65,6 +65,8 @@ func Apply(rule, data io.Reader, result io.Writer) error {
 		return err
 	}
 
+	output, _ = withoutNegativeZeros(output)
+
 	return json.NewEncoder(result).Encode(output)
 }
 
@@ -100,6 +102,8 @@ func ApplyRaw(rule, data json.RawMessage) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	result, _ = withoutNegativeZeros(result)
 
 	return json.Marshal(&result)
 }
@@ -139,6 +143,9 @@ func applyInterfaceUnguarded(rule, data any) (output any, err error) {
 				// e.(error) directly would itself panic and escape.
 				err = fmt.Errorf("jsonlogic: %v", e)
 			}
+		}
+		if output == float64(0) {
+			output = float64(0) // it may be -0
 		}
 	}()
 

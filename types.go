@@ -1,6 +1,10 @@
 package jsonlogic
 
-import "github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
+import (
+	"math"
+
+	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
+)
 
 func toNumber(value any) float64 {
 	return javascript.ToNumber(value)
@@ -79,6 +83,48 @@ func convertNumbers(value any) (any, bool) {
 					}
 				}
 				out[key] = converted
+			}
+		}
+		if out != nil {
+			return out, true
+		}
+	}
+	return value, false
+}
+
+// withoutNegativeZeros replaces -0 with 0 in a result that will be written as JSON, like
+// JSON.stringify does, and reports whether it replaced any. Inside a rule, -0 must keep its
+// sign: 1 / -0 is -Infinity. Containers may belong to the data, so they are copied.
+func withoutNegativeZeros(value any) (any, bool) {
+	switch v := value.(type) {
+	case float64:
+		if v == 0 && math.Signbit(v) {
+			return float64(0), true
+		}
+	case []any:
+		var out []any
+		for i, item := range v {
+			if replaced, ok := withoutNegativeZeros(item); ok {
+				if out == nil {
+					out = append(out, v...)
+				}
+				out[i] = replaced
+			}
+		}
+		if out != nil {
+			return out, true
+		}
+	case map[string]any:
+		var out map[string]any
+		for key, item := range v {
+			if replaced, ok := withoutNegativeZeros(item); ok {
+				if out == nil {
+					out = make(map[string]any, len(v))
+					for k, original := range v {
+						out[k] = original
+					}
+				}
+				out[key] = replaced
 			}
 		}
 		if out != nil {

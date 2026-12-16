@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"log"
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -446,4 +447,39 @@ func TestArithmeticDoesNotGiveNegativeZeroLikeJS(t *testing.T) {
 			assert.Equal(t, want, string(output))
 		})
 	}
+}
+
+func TestNegativeZeroKeepsItsSignInsideARuleLikeJS(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"if": [{">": [{"/": [10, {"*": [-1, {"var": "n"}]}]}, 5]}, "high", "low"]}`, `{"n": 0}`, `"low"`},
+		{`{"<": [{"/": [1, {"-": [0]}]}, 0]}`, `{}`, `true`},
+		{`{"<": [{"/": [1, {"%": [-4, 2]}]}, 0]}`, `{}`, `true`},
+		{`{"<": [{"/": [1, {"max": ["-0"]}]}, 0]}`, `{}`, `true`},
+		{`{"cat": [{"-": [0]}]}`, `{}`, `"0"`},
+	})
+}
+
+func TestNegativeZeroInTheOutput(t *testing.T) {
+	rule := `{"merge": [{"var": ""}, {"-": [0]}]}`
+	data := `[-0, {"a": [-0.0], "b": 1}]`
+
+	output, err := jsonlogic.ApplyRaw(json.RawMessage(rule), json.RawMessage(data))
+	require.NoError(t, err)
+	assert.Equal(t, `[0,{"a":[0],"b":1},0]`, string(output))
+
+	var buffer bytes.Buffer
+	require.NoError(t, jsonlogic.Apply(strings.NewReader(rule), strings.NewReader(data), &buffer))
+	assert.Equal(t, `[0,{"a":[0],"b":1},0]`+"\n", buffer.String())
+
+	// A number returned to Go has no sign either, so it can be written as JSON.
+	negate := map[string]any{"-": []any{float64(0)}}
+	result, err := jsonlogic.ApplyInterface(negate, nil)
+	require.NoError(t, err)
+	assert.False(t, math.Signbit(result.(float64)))
+
+	prepared, err := jsonlogic.Prepare(negate)
+	require.NoError(t, err)
+	result, err = prepared.Apply(nil)
+	require.NoError(t, err)
+	assert.False(t, math.Signbit(result.(float64)))
 }
