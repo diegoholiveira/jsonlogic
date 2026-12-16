@@ -65,7 +65,10 @@ func Apply(rule, data io.Reader, result io.Writer) error {
 		return err
 	}
 
-	output, _ = withoutNegativeZeros(output)
+	output, err = jsonOutput(output)
+	if err != nil {
+		return err
+	}
 
 	return json.NewEncoder(result).Encode(output)
 }
@@ -103,7 +106,10 @@ func ApplyRaw(rule, data json.RawMessage) (json.RawMessage, error) {
 		return nil, err
 	}
 
-	result, _ = withoutNegativeZeros(result)
+	result, err = jsonOutput(result)
+	if err != nil {
+		return nil, err
+	}
 
 	return json.Marshal(&result)
 }

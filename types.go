@@ -92,10 +92,24 @@ func convertNumbers(value any) (any, bool) {
 	return value, false
 }
 
+// jsonOutput prepares a result to be written as JSON.
+func jsonOutput(result any) (output any, err error) {
+	defer func() {
+		if recover() != nil {
+			err = javascript.ErrTooManyLevels
+		}
+	}()
+
+	output, _ = withoutNegativeZeros(result, 0)
+	return output, nil
+}
+
 // withoutNegativeZeros replaces -0 with 0 in a result that will be written as JSON, like
 // JSON.stringify does, and reports whether it replaced any. Inside a rule, -0 must keep its
 // sign: 1 / -0 is -Infinity. Containers may belong to the data, so they are copied.
-func withoutNegativeZeros(value any) (any, bool) {
+func withoutNegativeZeros(value any, depth int) (any, bool) {
+	javascript.CheckDepth(depth)
+
 	switch v := value.(type) {
 	case float64:
 		if v == 0 && math.Signbit(v) {
@@ -104,7 +118,7 @@ func withoutNegativeZeros(value any) (any, bool) {
 	case []any:
 		var out []any
 		for i, item := range v {
-			if replaced, ok := withoutNegativeZeros(item); ok {
+			if replaced, ok := withoutNegativeZeros(item, depth+1); ok {
 				if out == nil {
 					out = append(out, v...)
 				}
@@ -117,7 +131,7 @@ func withoutNegativeZeros(value any) (any, bool) {
 	case map[string]any:
 		var out map[string]any
 		for key, item := range v {
-			if replaced, ok := withoutNegativeZeros(item); ok {
+			if replaced, ok := withoutNegativeZeros(item, depth+1); ok {
 				if out == nil {
 					out = make(map[string]any, len(v))
 					for k, original := range v {
@@ -132,4 +146,20 @@ func withoutNegativeZeros(value any) (any, bool) {
 		}
 	}
 	return value, false
+}
+
+// checkNesting panics if a value has too many nested levels to be copied.
+func checkNesting(value any, depth int) {
+	switch v := value.(type) {
+	case []any:
+		javascript.CheckDepth(depth)
+		for _, item := range v {
+			checkNesting(item, depth+1)
+		}
+	case map[string]any:
+		javascript.CheckDepth(depth)
+		for _, item := range v {
+			checkNesting(item, depth+1)
+		}
+	}
 }

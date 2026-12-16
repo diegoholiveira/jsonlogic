@@ -272,6 +272,7 @@ func setProperty(values, data any) any {
 		return parsed[0]
 	}
 
+	checkNesting(object, 0)
 	modified := deepCopyMap(object)
 	modified[property] = parsed[2]
 

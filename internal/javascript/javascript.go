@@ -143,6 +143,10 @@ func ToPrimitive(value any) any {
 //	ToString([]any{1, nil, "a"})  // Returns: "1,,a"
 //	ToString(map[string]any{})    // Returns: "[object Object]"
 func ToString(value any) string {
+	return toString(value, 0)
+}
+
+func toString(value any, depth int) string {
 	switch v := value.(type) {
 	case nil:
 		return "null"
@@ -157,10 +161,11 @@ func ToString(value any) string {
 	case []any:
 		// Like Array.prototype.join: items are joined with commas and null
 		// items become empty strings.
+		CheckDepth(depth)
 		items := make([]string, len(v))
 		for i, item := range v {
 			if item != nil {
-				items[i] = ToString(item)
+				items[i] = toString(item, depth+1)
 			}
 		}
 		return strings.Join(items, ",")
@@ -245,4 +250,18 @@ func IsEmptySlice(obj any) bool {
 		}
 	}
 	return true
+}
+
+// ErrTooManyLevels is the panic value of CheckDepth.
+var ErrTooManyLevels = errors.New("jsonlogic: the value has too many nested levels")
+
+// maxDepth is ten times the levels that encoding/json accepts in its input.
+const maxDepth = 100_000
+
+// CheckDepth panics when a recursive function goes too deep into a value. A panic can be
+// recovered, but the stack overflow that would come later ends the process.
+func CheckDepth(depth int) {
+	if depth > maxDepth {
+		panic(ErrTooManyLevels)
+	}
 }

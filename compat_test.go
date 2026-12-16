@@ -493,3 +493,31 @@ func TestConditionsDoNotReadTheLengthOfTheOuterListLikeJS(t *testing.T) {
 		{`{"some": [[1, 2], {"var": "length"}]}`, `"abc"`, `false`},
 	})
 }
+
+// reduce can nest a list once for each item. Go cannot recover from a stack overflow, so this
+// must give an error before that. JavaScript throws a RangeError.
+func TestTooManyNestedLevelsGiveAnError(t *testing.T) {
+	items := make([]any, 200_000)
+	for i := range items {
+		items[i] = float64(0)
+	}
+	data, err := json.Marshal(items)
+	require.NoError(t, err)
+
+	for _, rule := range []string{
+		`{"reduce": [{"var": ""}, [{"var": "accumulator"}], 0]}`,
+		`{"reduce": [{"var": ""}, {"var": ""}, 0]}`,
+		`{"==": ["x", {"reduce": [{"var": ""}, [{"var": "accumulator"}], 0]}]}`,
+		`{"set": [{"reduce": [{"var": ""}, {"var": ""}, 0]}, "a", 1]}`,
+	} {
+		t.Run(rule, func(t *testing.T) {
+			_, err := jsonlogic.ApplyRaw(json.RawMessage(rule), data)
+			assert.EqualError(t, err, "jsonlogic: the value has too many nested levels")
+		})
+	}
+
+	nested := strings.Repeat("[", 9_000) + strings.Repeat("]", 9_000)
+	output, err := jsonlogic.ApplyRaw(json.RawMessage(`{"var": ""}`), json.RawMessage(nested))
+	require.NoError(t, err)
+	assert.Equal(t, nested, string(output))
+}
