@@ -1,4 +1,4 @@
-// Package javascript provides utilities for working with JavaScript code and runtime integration.
+// Package javascript converts and tests values like JavaScript does.
 package javascript
 
 import (
@@ -10,16 +10,11 @@ import (
 	"unicode"
 )
 
+// UndefinedType is the type of undefined, the value of an operand that is missing.
 type UndefinedType struct{}
 
-// At returns the element at the specified index in the slice.
-// If index is negative, it counts from the end of the slice.
-// If index is out of bounds, it returns nil.
-//
-// Example:
-//
-//	At([]any{1,2,3}, 1)  // Returns: 2
-//	At([]any{1,2,3}, -1) // Returns: 3
+// At returns the value at an index, or UndefinedType when it is out of bounds, like values[index]
+// in JavaScript.
 func At(values []any, index int) any {
 	if index >= 0 && index < len(values) {
 		return values[index]
@@ -27,36 +22,33 @@ func At(values []any, index int) any {
 	return UndefinedType{}
 }
 
-// ToNumber converts various input types to float64.
+// ToNumber converts a value to a number like Number() does in JavaScript.
 //
 // Examples:
 //
-//	ToNumber(3.14)   // Returns: 3.14
-//	ToNumber("3.14") // Returns: 3.14
-//	ToNumber(true)   // Returns: 1.0
-//	ToNumber(false)  // Returns: 0.0
-//	ToNumber(nil)    // Returns: 0.0
+//	ToNumber(" 3.14 ")      // Returns: 3.14
+//	ToNumber("0x10")        // Returns: 16
+//	ToNumber("abc")         // Returns: NaN
+//	ToNumber(true)          // Returns: 1
+//	ToNumber(nil)           // Returns: 0
+//	ToNumber([]any{"5"})    // Returns: 5
 func ToNumber(v any) float64 {
 	switch value := v.(type) {
 	case nil:
 		return 0
-	case UndefinedType:
-		return math.NaN()
 	case float64:
 		return value
-	case bool: // Boolean values true and false are converted to 1 and 0 respectively.
+	case bool:
 		if value {
 			return 1
-		} else {
-			return 0
 		}
+		return 0
 	case string:
 		return parseNumber(value)
 	case []any: // A list converts to a string first: [5] is 5 and [] is 0.
 		return parseNumber(ToString(value))
-	default:
-		return math.NaN()
 	}
+	return math.NaN() // undefined and objects
 }
 
 // parseNumber converts a string like Number() does in JavaScript. ParseFloat is not enough:
@@ -193,25 +185,8 @@ func formatNumber(n float64) string {
 	return strconv.FormatFloat(n, 'f', -1, 64)
 }
 
-// IsTrue checks if the provided value is considered truthy in JavaScript logic.
-// For booleans: true is truthy
-// For numbers: non-zero is truthy, but NaN is falsy as in JavaScript
-// For strings: non-empty string is truthy
-// For slices/maps: non-empty slice/map is truthy
-// Returns false for nil or any other type.
-//
-// Example:
-//
-//	IsTrue(true)               // Returns: true
-//	IsTrue(float64(42))        // Returns: true
-//	IsTrue("hello")            // Returns: true
-//	IsTrue([]any{1, 2, 3})     // Returns: true
-//	IsTrue(false)              // Returns: false
-//	IsTrue(float64(0))         // Returns: false
-//	IsTrue(math.NaN())         // Returns: false
-//	IsTrue("")                 // Returns: false
-//	IsTrue([]any{})            // Returns: false
-//	IsTrue(nil)                // Returns: false
+// IsTrue reports whether a value is truthy. Like in json-logic-js, an empty list is not. Unlike
+// there, an empty object is not either. Types that JSON does not have are never truthy.
 func IsTrue(obj any) bool {
 	switch v := obj.(type) {
 	case bool:
@@ -224,32 +199,8 @@ func IsTrue(obj any) bool {
 		return len(v) > 0
 	case map[string]any:
 		return len(v) > 0
-	default:
-		return false
 	}
-}
-
-// IsEmptySlice checks if the provided value is a slice and all its elements are falsy.
-// Returns false if the value is not a slice or if any element in the slice is truthy.
-// A falsy value is: false, 0, "", empty array, or empty map.
-//
-// Example:
-//
-//	IsEmptySlice([]any{})              // Returns: true
-//	IsEmptySlice([]any{0, "", false})  // Returns: true
-//	IsEmptySlice([]any{1, 2, 3})       // Returns: false
-//	IsEmptySlice("test")               // Returns: false
-func IsEmptySlice(obj any) bool {
-	values, ok := obj.([]any)
-	if !ok {
-		return false
-	}
-	for _, v := range values {
-		if IsTrue(v) {
-			return false
-		}
-	}
-	return true
+	return false
 }
 
 // ErrTooManyLevels is the panic value of CheckDepth.

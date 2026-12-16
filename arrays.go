@@ -1,8 +1,9 @@
 package jsonlogic
 
 import (
-	"errors"
 	"reflect"
+
+	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
 )
 
 // containsAll checks if all elements in the second array exist in the first array.
@@ -135,14 +136,8 @@ func isEqualValue(a, b any) bool {
 	return sameContent(a, b, 0)
 }
 
-// maxNestedLevels is ten times the levels that encoding/json accepts. Going much deeper would
-// overflow the stack, which ends the process.
-const maxNestedLevels = 100_000
-
-func sameContent(a, b any, level int) bool {
-	if level > maxNestedLevels {
-		panic(errors.New("jsonlogic: the value has too many nested levels"))
-	}
+func sameContent(a, b any, depth int) bool {
+	javascript.CheckDepth(depth)
 
 	switch a := a.(type) {
 	case nil, bool, float64, string:
@@ -153,7 +148,7 @@ func sameContent(a, b any, level int) bool {
 			return false
 		}
 		for i := range a {
-			if !sameContent(a[i], b[i], level+1) {
+			if !sameContent(a[i], b[i], depth+1) {
 				return false
 			}
 		}
@@ -165,7 +160,7 @@ func sameContent(a, b any, level int) bool {
 		}
 		for key, value := range a {
 			other, found := b[key]
-			if !found || !sameContent(value, other, level+1) {
+			if !found || !sameContent(value, other, depth+1) {
 				return false
 			}
 		}
