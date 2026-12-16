@@ -132,3 +132,33 @@ func TestMinusWithVariableOperand(t *testing.T) {
 
 	assert.JSONEq(t, "-5", string(output))
 }
+
+func TestMinusDoesNotEmitNegativeZero(t *testing.T) {
+	// assert.JSONEq cannot tell -0 from 0 because both decode to the same
+	// float64, so these cases compare the encoded output instead.
+	tests := []struct {
+		name string
+		rule string
+		data string
+		want string
+	}{
+		{name: "scalar zero", rule: `{ "-": 0 }`, data: `{}`, want: `0`},
+		{name: "one operand zero", rule: `{ "-": [0] }`, data: `{}`, want: `0`},
+		{name: "one operand null", rule: `{ "-": [null] }`, data: `{}`, want: `0`},
+		{name: "one operand variable", rule: `{ "-": [{ "var": "a" }] }`, data: `{ "a": 0 }`, want: `0`},
+		{name: "variable holding a zero array", rule: `{ "-": { "var": "a" } }`, data: `{ "a": [0] }`, want: `0`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tt.rule), json.RawMessage(tt.data))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got := string(output); got != tt.want {
+				t.Fatalf("want %s, got %s", tt.want, got)
+			}
+		})
+	}
+}

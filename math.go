@@ -41,6 +41,16 @@ func sum(values, data any) any {
 	return sum
 }
 
+// negate returns the arithmetic negation of v without emitting -0, which JSON
+// cannot represent as a distinct value from 0.
+func negate(v any) any {
+	n := -toNumber(v)
+	if n == 0 {
+		return float64(0)
+	}
+	return n
+}
+
 func minus(values, data any) any {
 	parsedValues := parseValues(values, data)
 
@@ -48,12 +58,7 @@ func minus(values, data any) any {
 	if !ok {
 		// A single operand, e.g. {"-": 5} or {"-": {"var": "a"}}: negate it, as
 		// the reference implementation does when no second operand is given.
-		negated := -toNumber(parsedValues)
-		if negated == 0 {
-			// Keep -0 out of the output, as JSON.stringify does.
-			return float64(0)
-		}
-		return negated
+		return negate(parsedValues)
 	}
 
 	if len(parsed) == 0 {
@@ -61,7 +66,7 @@ func minus(values, data any) any {
 	}
 
 	if len(parsed) == 1 {
-		return -1 * toNumber(parsed[0])
+		return negate(parsed[0])
 	}
 
 	sum := toNumber(parsed[0])
