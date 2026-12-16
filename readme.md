@@ -220,7 +220,7 @@ This library follows [json-logic-js](https://github.com/jwadhams/json-logic-js),
 | A `var` whose path is computed and gives an empty list | The whole data | `null` |
 | `substr` and the length of a string | Count Unicode characters | Count UTF-16 units |
 
-> ⚠️ **Warning**: When an item does not have the key, `{"var": "active"}` inside `filter`, `all`, `some` or `none` reads `active` from the outer data. Write `{"var": ".active"}` to read only the item. When both have the key, the outer value cannot be read there, so give it another name.
+> ⚠️ **Warning**: When an item does not have the key, or the whole path, `{"var": "active"}` inside `filter`, `all`, `some` or `none` reads `active` from the outer data. Write `{"var": ".active"}` to read only the item. When both have the key, the outer value cannot be read there, so give it another name.
 
 ## Custom Operators (Non-standard)
 

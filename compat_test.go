@@ -621,3 +621,19 @@ func TestComputedPathsInAConditionAreEvaluatedOnce(t *testing.T) {
 	assert.JSONEq(t, `[{"a": "a"}]`, string(output))
 	assert.Equal(t, 1, strings.Count(lines.String(), "\n"))
 }
+
+func TestAnEmptyListAsAPathInAConditionReadsTheItem(t *testing.T) {
+	assertLikeJS(t, []jsCase{
+		{`{"filter": [{"var": "l"}, {"var": {"var": "e"}}]}`, `{"e": [], "undefined": false, "l": [1]}`, `[1]`},
+	})
+}
+
+func TestSolvedVarsDoNotReadTheLengthOfTheOuterList(t *testing.T) {
+	rule := `{"some": [{"var": ""}, {">": [{"var": "length"}, 1]}]}`
+	solved, err := jsonlogic.GetJsonLogicWithSolvedVars(json.RawMessage(rule), json.RawMessage(`[{"n": 1, "m": 1}, {"n": 2, "m": 2}]`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"some": [{"var": ""}, {">": [{"var": "length"}, 1]}]}`, string(solved))
+	solved, err = jsonlogic.GetJsonLogicWithSolvedVars(json.RawMessage(`{"some": [[1, 2], {">": [{"var": "length"}, 1]}]}`), json.RawMessage(`[3, 4]`))
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"some": [[1, 2], {">": [{"var": "length"}, 1]}]}`, string(solved))
+}

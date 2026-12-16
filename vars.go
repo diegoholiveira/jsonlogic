@@ -26,7 +26,10 @@ func (v scopedVar) eval(item any) any {
 	values := parseValues(v.values, item)
 	path := values
 	if list, ok := path.([]any); ok {
-		path = javascript.At(list, 0)
+		path = nil
+		if len(list) > 0 {
+			path = list[0]
+		}
 	}
 
 	if _, found := lookupPath(path, item); !found {
@@ -196,7 +199,7 @@ func solveConditionVar(rule map[string]any, items []any, data any) any {
 		}
 	}
 
-	if value, _ := lookupPath(path, data); value != nil {
+	if value, _ := lookupPath(path, data); value != nil && isKeyOf(data, path) {
 		return value
 	}
 	return rule
