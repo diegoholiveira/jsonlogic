@@ -2,8 +2,11 @@ package jsonlogic
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestContainsAll(t *testing.T) {
@@ -217,4 +220,61 @@ func TestContainsNone(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestContainsObjectsAndLists(t *testing.T) {
+	tests := []struct {
+		name, lists    string
+		all, any, none bool
+	}{
+		{"same object", `[[{"a": 1, "b": 2}], [{"b": 2, "a": 1}]]`, true, true, false},
+		{"another object", `[[{"a": 1, "b": 2}], [{"a": 1, "b": 3}]]`, false, false, true},
+		{"object with fewer keys", `[[{"a": 1, "b": 2}], [{"a": 1, "c": 2}]]`, false, false, true},
+		{"one of the objects", `[[{"a": 1, "b": 2}], [{"a": 1, "b": 2}, {"a": 2, "b": 2}]]`, false, true, false},
+		{"same list", `[[[1, "a"], 2], [[1, "a"]]]`, true, true, false},
+		{"list in another order", `[[[1, "a"]], [["a", 1]]]`, false, false, true},
+		{"empty list", `[[[]], [[]]]`, true, true, false},
+		{"nested", `[[{"a": [{"x": null, "y": [1]}], "b": 1}], [{"a": [{"x": null, "y": [1]}], "b": 1}]]`, true, true, false},
+		{"object and list", `[[{"a": 1, "b": 2}], [[1, 2]]]`, false, false, true},
+		{"number and text inside", `[[[1]], [["1"]]]`, false, false, true},
+		{"after another object", `[[{"a": 1, "b": 1}, "x"], ["x"]]`, true, true, false},
+	}
+	for _, tt := range tests {
+		for operator, want := range map[string]bool{"contains_all": tt.all, "contains_any": tt.any, "contains_none": tt.none} {
+			t.Run(tt.name+" "+operator, func(t *testing.T) {
+				// Objects from the data, where they may have any number of keys.
+				var lists any
+				assert.NoError(t, json.Unmarshal([]byte(tt.lists), &lists))
+				data := map[string]any{"x": lists.([]any)[0], "y": lists.([]any)[1]}
+
+				rule := map[string]any{operator: []any{map[string]any{"var": "x"}, map[string]any{"var": "y"}}}
+				result, err := ApplyInterface(rule, data)
+				assert.NoError(t, err)
+				assert.Equal(t, want, result)
+			})
+		}
+	}
+}
+
+// Go cannot recover from a stack overflow, so too many levels must give an error before that.
+func TestContainsTooManyNestedLevels(t *testing.T) {
+	nested := func(levels int) any {
+		var value any
+		for i := 0; i < levels; i++ {
+			value = []any{value}
+		}
+		return value
+	}
+	AddOperator("nested_lists", func(values, data any) any { return []any{nested(int(values.(float64)))} })
+	contains := func(levels float64) any {
+		list := map[string]any{"nested_lists": levels}
+		return map[string]any{"contains_any": []any{list, list}}
+	}
+
+	result, err := ApplyInterface(contains(10_000), nil)
+	assert.NoError(t, err)
+	assert.Equal(t, true, result)
+
+	_, err = ApplyInterface(contains(200_000), nil)
+	assert.EqualError(t, err, "jsonlogic: the value has too many nested levels")
 }
