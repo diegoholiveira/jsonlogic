@@ -6,13 +6,22 @@ import (
 	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
 )
 
+// positiveZero replaces -0 with 0. encoding/json writes -0 as "-0", but JSON.stringify
+// writes it as "0".
+func positiveZero(n float64) float64 {
+	if n == 0 {
+		return 0
+	}
+	return n
+}
+
 func mod(values, data any) any {
 	parsed := operands(values, data)
 
 	a := toNumber(javascript.At(parsed, 0))
 	b := toNumber(javascript.At(parsed, 1))
 
-	return math.Mod(a, b)
+	return positiveZero(math.Mod(a, b))
 }
 
 func abs(values, data any) any {
@@ -33,7 +42,7 @@ func sum(values, data any) any {
 	parsed := parseValues(values, data)
 	parsedAsSlice, ok := parsed.([]any)
 	if !ok {
-		return toNumber(parsed)
+		return positiveZero(toNumber(parsed))
 	}
 
 	sum := float64(0)
@@ -52,7 +61,7 @@ func minus(values, data any) any {
 	}
 
 	if len(parsed) == 1 {
-		return -1 * toNumber(parsed[0])
+		return positiveZero(-toNumber(parsed[0]))
 	}
 
 	sum := toNumber(parsed[0])
@@ -61,7 +70,7 @@ func minus(values, data any) any {
 		sum -= toNumber(parsed[i])
 	}
 
-	return sum
+	return positiveZero(sum)
 }
 
 func mult(values, data any) any {
@@ -76,7 +85,7 @@ func mult(values, data any) any {
 		sum *= toNumber(n)
 	}
 
-	return sum
+	return positiveZero(sum)
 }
 
 func div(values, data any) any {
@@ -91,7 +100,7 @@ func div(values, data any) any {
 		sum = sum / toNumber(parsed[i])
 	}
 
-	return sum
+	return positiveZero(sum)
 }
 
 func max(values, data any) any {
@@ -111,7 +120,7 @@ func max(values, data any) any {
 		}
 	}
 
-	return bigger
+	return positiveZero(bigger)
 }
 
 func min(values, data any) any {
@@ -131,5 +140,5 @@ func min(values, data any) any {
 		}
 	}
 
-	return smallest
+	return positiveZero(smallest)
 }

@@ -414,3 +414,36 @@ func TestKnownDifferencesWithJS(t *testing.T) {
 		})
 	}
 }
+
+// JSON.stringify writes -0 as 0. assert.JSONEq cannot tell them apart, so this compares the
+// output itself.
+func TestArithmeticDoesNotGiveNegativeZeroLikeJS(t *testing.T) {
+	tests := []struct{ rule, data string }{
+		{`{"-": 0}`, `{}`},
+		{`{"-": [0]}`, `{}`},
+		{`{"-": [null]}`, `{}`},
+		{`{"-": {"var": "a"}}`, `{"a": 0}`},
+		{`{"-": ["-0", 0]}`, `{}`},
+		{`{"*": [0, -1]}`, `{}`},
+		{`{"*": ["-0", 1]}`, `{}`},
+		{`{"+": "-0"}`, `{}`},
+		{`{"/": [0, -5]}`, `{}`},
+		{`{"%": [-4, 2]}`, `{}`},
+		{`{"+": ["-0"]}`, `{}`},
+		{`{"max": ["-0"]}`, `{}`},
+		{`{"min": [0, "-0"]}`, `{}`},
+		{`{"map": [[0, 0], {"*": [{"var": ""}, -1]}]}`, `{}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.rule, func(t *testing.T) {
+			want := "0"
+			if strings.Contains(tt.rule, "map") {
+				want = "[0,0]"
+			}
+
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tt.rule), json.RawMessage(tt.data))
+			require.NoError(t, err)
+			assert.Equal(t, want, string(output))
+		})
+	}
+}
