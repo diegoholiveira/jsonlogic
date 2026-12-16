@@ -65,6 +65,11 @@ func Apply(rule, data io.Reader, result io.Writer) error {
 		return err
 	}
 
+	output, err = jsonOutput(output)
+	if err != nil {
+		return err
+	}
+
 	return json.NewEncoder(result).Encode(output)
 }
 
@@ -97,6 +102,11 @@ func ApplyRaw(rule, data json.RawMessage) (json.RawMessage, error) {
 	}
 
 	result, err := applyInterfaceUnguarded(_rule, _data)
+	if err != nil {
+		return nil, err
+	}
+
+	result, err = jsonOutput(result)
 	if err != nil {
 		return nil, err
 	}
@@ -139,6 +149,9 @@ func applyInterfaceUnguarded(rule, data any) (output any, err error) {
 				// e.(error) directly would itself panic and escape.
 				err = fmt.Errorf("jsonlogic: %v", e)
 			}
+		}
+		if output == float64(0) {
+			output = float64(0) // it may be -0
 		}
 	}()
 
@@ -263,6 +276,17 @@ func parseValues(values, data any) any {
 	}
 
 	return parsed
+}
+
+// operands evaluates the operands of an operator. A value that is not a list is the only
+// operand, as in json-logic-js. Unlike there, a rule that gives a list gives all the
+// operands, so {"max": {"var": "numbers"}} is the largest of the numbers.
+func operands(values, data any) []any {
+	parsed := parseValues(values, data)
+	if list, ok := parsed.([]any); ok {
+		return list
+	}
+	return []any{parsed}
 }
 
 func apply(rules, data any) any {

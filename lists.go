@@ -9,6 +9,8 @@ import (
 
 // ErrReduceDataType represents an error when an unsupported data type is used in reduce operations.
 // It contains the data type name that caused the error.
+//
+// Deprecated: reduce accepts an initial value of any type, so it no longer gives this error.
 type ErrReduceDataType struct {
 	dataType string
 }
@@ -17,54 +19,66 @@ func (e ErrReduceDataType) Error() string {
 	return fmt.Sprintf("The type \"%s\" is not supported", e.dataType)
 }
 
-func extractSubject(parsed []any, data any) any {
-	switch v := parsed[0].(type) {
-	case literal:
-		// bound from data
-		if s, ok := v.value.([]any); ok {
-			return s
-		}
-	case []any:
-		return copyContainers(v)
-	case map[string]any:
-		return apply(v, data)
+// extractSubject returns the list that an operator iterates over. A missing argument or a
+// value that is not a list counts as an empty one.
+func extractSubject(args []any, data any) []any {
+	if len(args) == 0 {
+		return nil
 	}
-
-	return nil
-}
-
-// copyContainers returns a list that belongs to the rule without sharing its objects
-// and lists, which may end up in the result.
-func copyContainers(list []any) []any {
-	for _, item := range list {
-		if item != nil && !isPrimitive(item) {
-			return deepCopyAny(list).([]any)
+	if list, ok := args[0].([]any); ok {
+		if allPrimitive(list) {
+			return list
 		}
+		return evaluateList(list, data)
 	}
+	list, _ := parseValues(args[0], data).([]any)
 	return list
 }
 
+// condition returns the logic that filter, all, some and none apply to each item. Without
+// one, no item passes.
+func condition(args []any, data any) any {
+	if len(args) < 2 {
+		return nil
+	}
+	return bindVars(args[1], data)
+}
+
+// evaluateList evaluates the items of a list of the rule. An object whose only key is not an
+// operator is data, so that a rule may iterate over objects with one key.
+func evaluateList(list []any, data any) []any {
+	evaluated := make([]any, len(list))
+	for i, item := range list {
+		evaluated[i] = evaluateItem(item, data)
+	}
+	return evaluated
+}
+
+func evaluateItem(item, data any) any {
+	switch v := item.(type) {
+	case []any:
+		return evaluateList(v, data)
+	case map[string]any:
+		for key := range v {
+			if len(v) == 1 && !isOperator(key) {
+				return deepCopyMap(v)
+			}
+		}
+	}
+	return parseValues(item, data)
+}
+
 func filter(values, data any) any {
-	parsed := values.([]any)
-	if len(parsed) < 2 {
-		return []any{}
-	}
-
-	subject := extractSubject(parsed, data)
-	if subject == nil {
-		return []any{}
-	}
-
-	subjectSlice := subject.([]any)
-	subjectLen := len(subjectSlice)
+	args := arguments(values)
+	subject := extractSubject(args, data)
 
 	// Pre-allocate result with capacity that's reasonable for filtering
 	// Assuming at least half might pass the filter (heuristic)
-	result := make([]any, 0, subjectLen/2)
+	result := make([]any, 0, len(subject)/2)
 
-	logic := bindVars(parsed[1], data)
+	logic := condition(args, data)
 
-	for _, value := range subjectSlice {
+	for _, value := range subject {
 		v := parseValues(logic, value)
 
 		if javascript.IsTrue(v) {
@@ -76,24 +90,17 @@ func filter(values, data any) any {
 }
 
 func _map(values, data any) any {
-	parsed := values.([]any)
-	if len(parsed) < 2 {
-		return []any{}
+	args := arguments(values)
+	subject := extractSubject(args, data)
+
+	result := make([]any, 0, len(subject))
+
+	var logic any
+	if len(args) > 1 {
+		logic = args[1]
 	}
 
-	subject := extractSubject(parsed, data)
-	if subject == nil {
-		return []any{}
-	}
-
-	subjectSlice := subject.([]any)
-	subjectLen := len(subjectSlice)
-
-	result := make([]any, 0, subjectLen)
-
-	logic := parsed[1]
-
-	for _, value := range subjectSlice {
+	for _, value := range subject {
 		v := parseValues(logic, value)
 		result = append(result, v)
 	}
@@ -102,67 +109,27 @@ func _map(values, data any) any {
 }
 
 func reduce(values, data any) any {
-	parsed := values.([]any)
-	if len(parsed) < 3 {
-		return float64(0)
+	args := arguments(values)
+
+	// Without an initial value, the accumulator starts as null.
+	var logic, accumulator any
+	if len(args) > 1 {
+		logic = args[1]
+	}
+	if len(args) > 2 {
+		accumulator = parseValues(args[2], data)
 	}
 
-	var (
-		accumulator any
-		valueType   string
-	)
+	subject := extractSubject(args, data)
 
-	{
-		initialValue := parseValues(parsed[2], data)
-
-		switch v := initialValue.(type) {
-		case bool:
-			accumulator = javascript.IsTrue(v)
-			valueType = "bool"
-		case float64:
-			accumulator = v
-			valueType = "number"
-		case string:
-			accumulator = v
-			valueType = "string"
-		default:
-			panic(ErrReduceDataType{
-				dataType: fmt.Sprintf("%T", unwrapLiteral(parsed[2])),
-			})
-		}
+	for _, value := range subject {
+		accumulator = parseValues(logic, map[string]any{
+			"current":     value,
+			"accumulator": accumulator,
+		})
 	}
 
-	context := map[string]any{
-		"current":     float64(0),
-		"accumulator": accumulator,
-		"valueType":   valueType,
-	}
-
-	subject := extractSubject(parsed, data)
-	if subject == nil {
-		return float64(0)
-	}
-
-	for _, value := range subject.([]any) {
-		if value == nil {
-			continue
-		}
-
-		context["current"] = value
-
-		v := apply(parsed[1], context)
-
-		switch context["valueType"] {
-		case "bool":
-			context["accumulator"] = javascript.IsTrue(v)
-		case "number":
-			context["accumulator"] = toNumber(v)
-		case "string":
-			context["accumulator"] = toString(v)
-		}
-	}
-
-	return context["accumulator"]
+	return accumulator
 }
 
 // parseInOperands evaluates the operands of "in". A list of primitives evaluates to
@@ -181,11 +148,8 @@ func parseInOperands(values, data any) (a, b any) {
 		return a, parseValues(pair[1], data)
 	}
 
-	parsed := parseValues(values, data).([]any)
-	if len(parsed) > 1 {
-		b = parsed[1]
-	}
-	return parsed[0], b
+	parsed := operands(values, data)
+	return javascript.At(parsed, 0), javascript.At(parsed, 1)
 }
 
 func allPrimitive(list []any) bool {
@@ -208,7 +172,7 @@ func _in(values, data any) any {
 	}
 
 	if bs, ok := b.(string); ok {
-		return strings.Contains(bs, toJSString(a))
+		return bs != "" && strings.Contains(bs, javascript.ToString(a))
 	}
 
 	bSlice, ok := b.([]any)
@@ -217,7 +181,8 @@ func _in(values, data any) any {
 	}
 
 	for _, element := range bSlice {
-		if es, ok := element.([]any); ok {
+		// Not in json-logic-js: a list of two items is a range.
+		if es, ok := element.([]any); ok && len(es) == 2 && !isContainer(a) {
 			if _inRange(a, es) {
 				return true
 			}
@@ -225,15 +190,7 @@ func _in(values, data any) any {
 			continue
 		}
 
-		if _, ok := a.(float64); ok {
-			if toNumber(element) == a {
-				return true
-			}
-
-			continue
-		}
-
-		if element == a {
+		if strictEquals(a, element) {
 			return true
 		}
 	}
@@ -242,12 +199,7 @@ func _in(values, data any) any {
 }
 
 func merge(values, data any) any {
-	values = parseValues(values, data)
-	if isPrimitive(values) {
-		return []any{values}
-	}
-
-	inputSlice := values.([]any)
+	inputSlice := operands(values, data)
 	sliceLen := len(inputSlice)
 	if sliceLen == 0 {
 		return inputSlice
@@ -278,21 +230,23 @@ func merge(values, data any) any {
 }
 
 func missing(values, data any) any {
-	values = parseValues(values, data)
-	if _, ok := values.(string); ok {
-		values = []any{values}
+	return missingKeys(operands(values, data), data)
+}
+
+// missingKeys returns the keys that data does not have. The keys may also be a list in the
+// first position, which is what a rule that gives them in an operand looks like.
+func missingKeys(keys []any, data any) []any {
+	if len(keys) > 0 {
+		if list, ok := keys[0].([]any); ok {
+			keys = list
+		}
 	}
 
-	s := values.([]any)
-	if len(s) == 0 {
-		return []any{}
-	}
+	missing := make([]any, 0, len(keys))
 
-	missing := make([]any, 0, len(s))
-
-	for _, _var := range s {
-		if isMissing(lookupVar(_var, data)) {
-			missing = append(missing, _var)
+	for _, key := range keys {
+		if isMissing(lookupVar(key, data)) {
+			missing = append(missing, key)
 		}
 	}
 
@@ -306,44 +260,37 @@ func isMissing(value any) bool {
 }
 
 func missingSome(values, data any) any {
-	parsed := parseValues(values, data).([]any)
-	number := int(toNumber(parsed[0]))
-
-	vars, ok := parsed[1].([]any)
-	if !ok || len(vars) == 0 {
+	parsed := operands(values, data)
+	if len(parsed) < 2 || parsed[1] == nil {
 		return []any{}
 	}
 
-	missing := make([]any, 0, len(vars))
-	foundCount := 0
-
-	for _, _var := range vars {
-		if isMissing(lookupVar(_var, data)) {
-			missing = append(missing, _var)
-		} else {
-			foundCount++
-		}
+	keys, ok := parsed[1].([]any)
+	if !ok {
+		keys = []any{parsed[1]}
 	}
 
-	if number > foundCount {
-		return missing
+	missing := missingKeys(keys, data)
+
+	if float64(len(keys)-len(missing)) >= toNumber(parsed[0]) {
+		return []any{}
 	}
 
-	return []any{}
+	return missing
 }
 
 func all(values, data any) any {
-	parsed := values.([]any)
+	args := arguments(values)
 
-	subject := extractSubject(parsed, data)
-	if !javascript.IsTrue(subject) {
+	subject := extractSubject(args, data)
+	if len(subject) == 0 {
 		return false
 	}
 
-	conditions := bindVars(parsed[1], data)
+	logic := condition(args, data)
 
-	for _, value := range subject.([]any) {
-		v := apply(conditions, value)
+	for _, value := range subject {
+		v := parseValues(logic, value)
 
 		if !javascript.IsTrue(v) {
 			return false
@@ -354,38 +301,21 @@ func all(values, data any) any {
 }
 
 func none(values, data any) any {
-	parsed := values.([]any)
-
-	subject := extractSubject(parsed, data)
-
-	if !javascript.IsTrue(subject) {
-		return true
-	}
-
-	conditions := bindVars(parsed[1], data)
-
-	for _, value := range subject.([]any) {
-		v := apply(conditions, value)
-
-		if javascript.IsTrue(v) {
-			return false
-		}
-	}
-
-	return true
+	return !some(values, data).(bool)
 }
 
 func some(values, data any) any {
-	parsed := values.([]any)
-	subject := extractSubject(parsed, data)
+	args := arguments(values)
 
-	if !javascript.IsTrue(subject) {
+	subject := extractSubject(args, data)
+	if len(subject) == 0 {
 		return false
 	}
 
-	conditions := bindVars(parsed[1], data)
-	for _, value := range subject.([]any) {
-		v := apply(conditions, value)
+	logic := condition(args, data)
+
+	for _, value := range subject {
+		v := parseValues(logic, value)
 
 		if javascript.IsTrue(v) {
 			return true

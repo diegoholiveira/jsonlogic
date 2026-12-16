@@ -96,11 +96,11 @@ func TestMapWithMissingLogicArgument(t *testing.T) {
 	var result bytes.Buffer
 	err := jsonlogic.Apply(rule, nil, &result)
 	assert.NoError(t, err)
-	assert.JSONEq(t, `[]`, result.String())
+	assert.JSONEq(t, `[null, null, null]`, result.String())
 }
 
 func TestReduceWithMissingInitialValue(t *testing.T) {
-	// reduce needs [array, logic, initial]; omitting initial value must not panic.
+	// reduce needs [array, logic, initial]; without it, the accumulator starts as null.
 	rule := strings.NewReader(`{"reduce": [
 		[1,2,3],
 		{"+":[{"var":"current"},{"var":"accumulator"}]}
@@ -109,7 +109,7 @@ func TestReduceWithMissingInitialValue(t *testing.T) {
 	var result bytes.Buffer
 	err := jsonlogic.Apply(rule, nil, &result)
 	assert.NoError(t, err)
-	assert.JSONEq(t, `0`, result.String())
+	assert.JSONEq(t, `6`, result.String())
 }
 
 // TestAllSeesOuterDataVar proves that a condition inside "all" can reference a
@@ -181,22 +181,23 @@ func TestReduceInitialValueFromOuterData(t *testing.T) {
 	assert.JSONEq(t, `[1, 2]`, string(output))
 }
 
-func TestReduceRejectsNonScalarInitialValueFromData(t *testing.T) {
+func TestReduceUsesAnInitialObjectFromDataAsItIs(t *testing.T) {
 	data := json.RawMessage(`{"init": {"+": [1, 2]}}`)
-	reduce := `{"reduce": [[1], {"var": "current"}, {"var": "init"}]}`
+	reduce := `{"reduce": [[1], {"var": "accumulator"}, {"var": "init"}]}`
 
-	cases := map[string]string{
-		"reduce": reduce,
-		"filter": `{"filter": [[1], ` + reduce + `]}`,
-		"some":   `{"some": [[1], ` + reduce + `]}`,
-		"all":    `{"all": [[1], ` + reduce + `]}`,
-		"none":   `{"none": [[1], ` + reduce + `]}`,
+	cases := []struct{ name, rule, expected string }{
+		{"reduce", reduce, `{"+": [1, 2]}`},
+		{"filter", `{"filter": [[1], ` + reduce + `]}`, `[1]`},
+		{"some", `{"some": [[1], ` + reduce + `]}`, `true`},
+		{"all", `{"all": [[1], ` + reduce + `]}`, `true`},
+		{"none", `{"none": [[1], ` + reduce + `]}`, `false`},
 	}
 
-	for name, rule := range cases {
-		t.Run(name, func(t *testing.T) {
-			_, err := jsonlogic.ApplyRaw(json.RawMessage(rule), data)
-			assert.Error(t, err)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tc.rule), data)
+			assert.NoError(t, err)
+			assert.JSONEq(t, tc.expected, string(output))
 		})
 	}
 }
@@ -231,6 +232,48 @@ func TestInStringConvertsTheValueToString(t *testing.T) {
 			output, err := jsonlogic.ApplyRaw(json.RawMessage(tc.rule), data)
 			assert.NoError(t, err)
 			assert.JSONEq(t, tc.expected, string(output))
+		})
+	}
+}
+
+func TestInListComparesStrictly(t *testing.T) {
+	// Expected values match json-logic-js, where "in" uses Array.prototype.indexOf
+	// and so compares with ===: the items are not converted to the type of the value.
+	data := json.RawMessage(`{"qty": 5, "zero": 0, "items": ["5", " 5"]}`)
+
+	cases := []struct {
+		name     string
+		rule     string
+		expected string
+	}{
+		{"same number", `{"in": [5, [1, 5]]}`, `true`},
+		{"same number from data", `{"in": [{"var": "qty"}, [1, 5]]}`, `true`},
+		{"same number after other types", `{"in": [5, ["5", null, true, 5]]}`, `true`},
+		{"number and numeric string", `{"in": [5, ["5"]]}`, `false`},
+		{"number and numeric string with whitespace", `{"in": [5, [" 5", "5\n"]]}`, `false`},
+		{"number and numeric strings from data", `{"in": [{"var": "qty"}, {"var": "items"}]}`, `false`},
+		{"zero and empty string", `{"in": [{"var": "zero"}, [""]]}`, `false`},
+		{"zero and blank string", `{"in": [0, ["  "]]}`, `false`},
+		{"zero and null", `{"in": [0, [null]]}`, `false`},
+		{"zero and false", `{"in": [0, [false]]}`, `false`},
+		{"one and true", `{"in": [1, [true]]}`, `false`},
+		{"numeric string and number", `{"in": ["5", [5]]}`, `false`},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			output, err := jsonlogic.ApplyRaw(json.RawMessage(tc.rule), data)
+			assert.NoError(t, err)
+			assert.JSONEq(t, tc.expected, string(output))
+
+			var rule, input any
+			assert.NoError(t, json.Unmarshal([]byte(tc.rule), &rule))
+			assert.NoError(t, json.Unmarshal(data, &input))
+			prepared, err := jsonlogic.Prepare(rule)
+			assert.NoError(t, err)
+			result, err := prepared.Apply(input)
+			assert.NoError(t, err)
+			assert.Equal(t, tc.expected == `true`, result)
 		})
 	}
 }

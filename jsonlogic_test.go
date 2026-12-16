@@ -19,6 +19,7 @@ func TestRulesFromJsonLogic(t *testing.T) {
 	suites := map[string][]internal.Test{
 		"Official": internal.GetScenariosFromOfficialTestSuite(),
 		"Proposed in https://github.com/jwadhams/json-logic/pull/48": internal.GetScenariosFromProposedOfficialTestSuite(),
+		"json-logic-js": internal.GetScenariosFromJSONLogicJS(),
 	}
 
 	for suiteName, tests := range suites {
@@ -623,7 +624,7 @@ func TestReduceFilterAndNotContains(t *testing.T) {
 	assert.JSONEq(t, expected, result.String())
 }
 
-func TestReduceWithUnsupportedValue(t *testing.T) {
+func TestReduceWithNullInitialValue(t *testing.T) {
 	b := []byte(`{"reduce":[{"filter":[{"var":"data"},{"==":[{"var":""},""]}]},{"cat":[{"var":"current"},{"var":"accumulator"}]},null]}`)
 
 	rule := map[string]any{}
@@ -632,8 +633,9 @@ func TestReduceWithUnsupportedValue(t *testing.T) {
 		"data": []any{"str"},
 	}
 
-	_, err := jsonlogic.ApplyInterface(rule, data)
-	assert.EqualError(t, err, "The type \"<nil>\" is not supported")
+	output, err := jsonlogic.ApplyInterface(rule, data)
+	assert.NoError(t, err)
+	assert.Nil(t, output)
 }
 
 func TestAddOperator(t *testing.T) {

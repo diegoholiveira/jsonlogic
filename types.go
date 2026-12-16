@@ -1,48 +1,13 @@
 package jsonlogic
 
 import (
-	"strconv"
-	"strings"
+	"math"
 
 	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
 )
 
 func toNumber(value any) float64 {
 	return javascript.ToNumber(value)
-}
-
-func toString(value any) string {
-	if n, ok := value.(float64); ok {
-		return strconv.FormatFloat(n, 'f', -1, 64)
-	}
-	if value == nil {
-		return ""
-	}
-	return value.(string)
-}
-
-// toJSString converts a value to a string like String() in JavaScript does.
-// Unlike toString, null becomes "null".
-func toJSString(value any) string {
-	switch v := value.(type) {
-	case nil:
-		return "null"
-	case bool:
-		return strconv.FormatBool(v)
-	case []any:
-		// Like Array.prototype.join: items are joined with commas and null
-		// items become empty strings.
-		items := make([]string, len(v))
-		for i, item := range v {
-			if item != nil {
-				items[i] = toJSString(item)
-			}
-		}
-		return strings.Join(items, ",")
-	case map[string]any:
-		return "[object Object]"
-	}
-	return toString(value)
 }
 
 func isPrimitive(obj any) bool {
@@ -53,23 +18,10 @@ func isPrimitive(obj any) bool {
 	return false
 }
 
-func sameType(a, b any) bool {
-	switch a.(type) {
-	case bool:
-		_, ok := b.(bool)
-		return ok
-	case float64:
-		_, ok := b.(float64)
-		return ok
-	case string:
-		_, ok := b.(string)
-		return ok
-	case map[string]any:
-		_, ok := b.(map[string]any)
-		return ok
-	case []any:
-		_, ok := b.([]any)
-		return ok
+func isContainer(obj any) bool {
+	switch obj.(type) {
+	case []any, map[string]any:
+		return true
 	}
 	return false
 }
@@ -138,4 +90,76 @@ func convertNumbers(value any) (any, bool) {
 		}
 	}
 	return value, false
+}
+
+// jsonOutput prepares a result to be written as JSON.
+func jsonOutput(result any) (output any, err error) {
+	defer func() {
+		if recover() != nil {
+			err = javascript.ErrTooManyLevels
+		}
+	}()
+
+	output, _ = withoutNegativeZeros(result, 0)
+	return output, nil
+}
+
+// withoutNegativeZeros replaces -0 with 0 in a result that will be written as JSON, like
+// JSON.stringify does, and reports whether it replaced any. Inside a rule, -0 must keep its
+// sign: 1 / -0 is -Infinity. Containers may belong to the data, so they are copied.
+func withoutNegativeZeros(value any, depth int) (any, bool) {
+	javascript.CheckDepth(depth)
+
+	switch v := value.(type) {
+	case float64:
+		if v == 0 && math.Signbit(v) {
+			return float64(0), true
+		}
+	case []any:
+		var out []any
+		for i, item := range v {
+			if replaced, ok := withoutNegativeZeros(item, depth+1); ok {
+				if out == nil {
+					out = append(out, v...)
+				}
+				out[i] = replaced
+			}
+		}
+		if out != nil {
+			return out, true
+		}
+	case map[string]any:
+		var out map[string]any
+		for key, item := range v {
+			if replaced, ok := withoutNegativeZeros(item, depth+1); ok {
+				if out == nil {
+					out = make(map[string]any, len(v))
+					for k, original := range v {
+						out[k] = original
+					}
+				}
+				out[key] = replaced
+			}
+		}
+		if out != nil {
+			return out, true
+		}
+	}
+	return value, false
+}
+
+// checkNesting panics if a value has too many nested levels to be copied.
+func checkNesting(value any, depth int) {
+	switch v := value.(type) {
+	case []any:
+		javascript.CheckDepth(depth)
+		for _, item := range v {
+			checkNesting(item, depth+1)
+		}
+	case map[string]any:
+		javascript.CheckDepth(depth)
+		for _, item := range v {
+			checkNesting(item, depth+1)
+		}
+	}
 }

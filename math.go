@@ -1,12 +1,16 @@
 package jsonlogic
 
-import "math"
+import (
+	"math"
+
+	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
+)
 
 func mod(values, data any) any {
-	parsed := parseValues(values, data).([]any)
+	parsed := operands(values, data)
 
-	a := toNumber(parsed[0])
-	b := toNumber(parsed[1])
+	a := toNumber(javascript.At(parsed, 0))
+	b := toNumber(javascript.At(parsed, 1))
 
 	return math.Mod(a, b)
 }
@@ -42,13 +46,13 @@ func sum(values, data any) any {
 }
 
 func minus(values, data any) any {
-	parsed, ok := parseValues(values, data).([]any)
-	if !ok || len(parsed) == 0 {
+	parsed := operands(values, data)
+	if len(parsed) == 0 {
 		return float64(0)
 	}
 
 	if len(parsed) == 1 {
-		return -1 * toNumber(parsed[0])
+		return -toNumber(parsed[0])
 	}
 
 	sum := toNumber(parsed[0])
@@ -61,8 +65,8 @@ func minus(values, data any) any {
 }
 
 func mult(values, data any) any {
-	parsed, ok := parseValues(values, data).([]any)
-	if !ok || len(parsed) == 0 {
+	parsed := operands(values, data)
+	if len(parsed) == 0 {
 		return float64(1)
 	}
 
@@ -76,8 +80,8 @@ func mult(values, data any) any {
 }
 
 func div(values, data any) any {
-	parsed, ok := parseValues(values, data).([]any)
-	if !ok || len(parsed) == 0 {
+	parsed := operands(values, data)
+	if len(parsed) == 0 {
 		return float64(0)
 	}
 
@@ -91,20 +95,18 @@ func div(values, data any) any {
 }
 
 func max(values, data any) any {
-	parsed, ok := parseValues(values, data).([]any)
-	if !ok {
-		return nil
-	}
+	parsed := operands(values, data)
 
 	size := len(parsed)
 	if size == 0 {
 		return nil
 	}
 
+	// NaN is neither smaller nor bigger than any number, so it stays once it is found.
 	bigger := toNumber(parsed[0])
 
 	for i := 1; i < size; i++ {
-		if n := toNumber(parsed[i]); n > bigger {
+		if n := toNumber(parsed[i]); n > bigger || math.IsNaN(n) {
 			bigger = n
 		}
 	}
@@ -113,20 +115,18 @@ func max(values, data any) any {
 }
 
 func min(values, data any) any {
-	parsed, ok := parseValues(values, data).([]any)
-	if !ok {
-		return nil
-	}
+	parsed := operands(values, data)
 
 	size := len(parsed)
 	if size == 0 {
 		return nil
 	}
 
+	// NaN is neither smaller nor bigger than any number, so it stays once it is found.
 	smallest := toNumber(parsed[0])
 
 	for i := 1; i < size; i++ {
-		if n := toNumber(parsed[i]); smallest > n {
+		if n := toNumber(parsed[i]); smallest > n || math.IsNaN(n) {
 			smallest = n
 		}
 	}

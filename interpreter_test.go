@@ -48,13 +48,13 @@ func TestEqualityAndInOperandShapes(t *testing.T) {
 		{`{"==":["1","1","ignored"]}`, `true`},
 		{`{"===":["1","1","ignored"]}`, `true`},
 		{`{"==":["1"]}`, `false`},
-		{`{"===":[]}`, `false`},
+		{`{"===":[]}`, `true`},
 		// operands computed by a single rule
 		{`{"==":{"var":"pair"}}`, `false`},
 		{`{"in":{"var":"pair"}}`, `true`},
 
 		{`{"in":[{"var":"x"},["a","1"]]}`, `true`},
-		{`{"in":[{"var":"n"},["a","1"]]}`, `true`},
+		{`{"in":[{"var":"n"},["a","1"]]}`, `false`},
 		{`{"in":[{"var":"gone"},["a",null]]}`, `true`},
 		{`{"in":[{"var":"gone"},["a"]]}`, `false`},
 		{`{"in":[{"var":"x"},[]]}`, `false`},

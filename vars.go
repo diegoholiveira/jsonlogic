@@ -4,20 +4,14 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+
+	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
 )
 
 // literal wraps a value bound from data by bindVars; evaluating it returns the
 // value unchanged.
 type literal struct {
 	value any
-}
-
-// unwrapLiteral returns the value held by a literal, or v unchanged.
-func unwrapLiteral(v any) any {
-	if l, ok := v.(literal); ok {
-		return l.value
-	}
-	return v
 }
 
 // solveVars substitutes resolved vars into the rule for display. Use bindVars
@@ -45,12 +39,17 @@ func resolveVars(values, data any, bind bool) any {
 
 		for key, value := range m {
 			if key == "var" {
-				if s, ok := value.(string); ok && (s == "" || strings.HasPrefix(s, ".")) {
+				if readsItem(value) {
 					logic["var"] = value
 					continue
 				}
 
-				val := getVar(value, data)
+				var val any
+				if bind {
+					val = lookupOuterVar(parseValues(value, data), data)
+				} else {
+					val = getVar(value, data)
+				}
 				if val != nil {
 					if bind && !isPrimitive(val) {
 						return literal{value: val}
@@ -83,46 +82,73 @@ func resolveVars(values, data any, bind bool) any {
 	return values
 }
 
+// readsItem reports whether the arguments of a var in the rule always read the item that is
+// being evaluated, instead of the outer data: the path is empty or starts with a dot.
+func readsItem(values any) bool {
+	if list, ok := values.([]any); ok {
+		if len(list) == 0 {
+			return true
+		}
+		values = list[0]
+	}
+	s, ok := values.(string)
+	return values == nil || (ok && (s == "" || strings.HasPrefix(s, ".")))
+}
+
+// lookupOuterVar resolves the evaluated arguments of a var against the outer data. It gives
+// nil when the var is not there: the item may have it, so it is too soon for the default.
+func lookupOuterVar(values, data any) any {
+	path := values
+	if list, ok := values.([]any); ok && len(list) > 0 {
+		path = list[0]
+	}
+	if path == nil || !isKeyOf(data, path) {
+		return nil
+	}
+	return lookupVar([]any{path}, data)
+}
+
+// isKeyOf reports whether a condition may read a path from the outer data. The length of an
+// outer list and the characters of an outer string are not keys that someone wrote there.
+func isKeyOf(data, path any) bool {
+	switch data.(type) {
+	case string:
+		return false
+	case []any:
+		return path != "length"
+	}
+	return true
+}
+
 func getVar(values, data any) any {
 	return lookupVar(parseValues(values, data), data)
 }
 
 // lookupVar resolves an already-evaluated var path against data.
 func lookupVar(values, data any) any {
-	if values == nil {
-		if !isPrimitive(data) {
-			return nil
-		}
-		return data
-	}
-
-	if s, ok := values.(string); ok && s == "" {
-		return data
-	}
+	path := values
 
 	var _default any
 
 	if v, ok := values.([]any); ok { // syntax sugar
-		if len(v) == 0 {
-			return data
+		path = nil
+		if len(v) > 0 {
+			path = v[0]
 		}
-
-		if len(v) == 2 {
+		if len(v) > 1 {
 			_default = v[1]
 		}
-
-		values = v[0]
 	}
 
-	if _, ok := values.(float64); ok {
-		values = toString(values)
+	if path == nil || path == "" {
+		return data
 	}
 
 	if data == nil {
 		return _default
 	}
 
-	rest := values.(string)
+	rest := javascript.ToString(path)
 
 	_value := data
 
@@ -133,28 +159,45 @@ func lookupVar(values, data any) any {
 			continue
 		}
 
-		if mm, ok := _value.(map[string]any); ok {
-			_value = mm[part]
-		} else if sv, ok := _value.([]any); ok {
-			f, err := strconv.ParseFloat(part, 64)
-			if err != nil {
-				return _default
-			}
-			pos := int(f)
-			if pos < 0 || pos >= len(sv) {
-				return _default
-			}
-			_value = sv[pos]
-		} else {
-			return _default
-		}
-
-		if _value == nil {
+		var found bool
+		if _value, found = property(_value, part); !found {
 			return _default
 		}
 	}
 
 	return _value
+}
+
+// property returns the property of a value with the given name, like value[name] in
+// JavaScript. The characters of a string are Unicode code points, as in substr.
+func property(value any, name string) (result any, found bool) {
+	switch v := value.(type) {
+	case map[string]any:
+		result, found = v[name]
+		return result, found
+	case []any:
+		if name == "length" {
+			return float64(len(v)), true
+		}
+		if i, ok := parseIndex(name, len(v)); ok {
+			return v[i], true
+		}
+	case string:
+		characters := []rune(v)
+		if name == "length" {
+			return float64(len(characters)), true
+		}
+		if i, ok := parseIndex(name, len(characters)); ok {
+			return string(characters[i]), true
+		}
+	}
+	return nil, false
+}
+
+// parseIndex returns the position that a property name selects. "01" is not one.
+func parseIndex(name string, length int) (int, bool) {
+	i, err := strconv.Atoi(name)
+	return i, err == nil && i >= 0 && i < length && strconv.Itoa(i) == name
 }
 
 func solveVarsBackToJsonLogic(rule, data any) (json.RawMessage, error) {
@@ -236,6 +279,7 @@ func setProperty(values, data any) any {
 		return parsed[0]
 	}
 
+	checkNesting(object, 0)
 	modified := deepCopyMap(object)
 	modified[property] = parsed[2]
 

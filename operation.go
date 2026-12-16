@@ -1,7 +1,9 @@
 package jsonlogic
 
 import (
+	"encoding/json"
 	"fmt"
+	"log"
 	"sync"
 	"sync/atomic"
 
@@ -79,6 +81,21 @@ func operation(operator string, values, data any) any {
 	})
 }
 
+// logValue writes its first operand to the standard logger, as JSON, and returns it.
+func logValue(values, data any) any {
+	var value any
+	if args := arguments(values); len(args) > 0 {
+		value = parseValues(args[0], data)
+	}
+
+	if output, err := json.Marshal(value); err == nil {
+		log.Printf("jsonlogic: %s", output)
+	} else { // NaN and Infinity
+		log.Printf("jsonlogic: %s", javascript.ToString(value))
+	}
+	return value
+}
+
 func init() {
 	builtin := make(map[string]OperatorFn)
 
@@ -108,6 +125,7 @@ func init() {
 	builtin["/"] = div
 	builtin["%"] = mod
 	builtin["abs"] = abs
+	builtin["log"] = logValue
 	builtin["!"] = negative
 	builtin["!!"] = func(v, d any) any { return !javascript.IsTrue(negative(v, d)) }
 	builtin["==="] = hardEquals

@@ -200,6 +200,26 @@ How this applies depends on where the value comes from:
 - **`ApplyInterface`, `Prepare` and a prepared rule's `Apply`** receive Go values and return an error if they find any other type, including `int`, structs and typed slices or maps such as `[]string`. Convert your values first, for example `float64(age)` instead of `age`.
 - **Custom operators** should return these types. As a convenience, the other Go integer and float types (`int`, `int64`, `uint8`, `float32`...) are converted to `float64`, including inside `[]any` and `map[string]any`. Integers beyond 2^53 may lose precision. Any other type is left unchanged, and the built-in operators may not handle it.
 
+## Compatibility with json-logic-js
+
+This library follows [json-logic-js](https://github.com/jwadhams/json-logic-js), including how it converts values. These differences are kept on purpose:
+
+| Rule | Here | json-logic-js |
+|------|------|---------------|
+| `var` inside `filter`, `all`, `some` and `none` | Reads the outer data first, then the item | Only reads the item |
+| A path written with a dot at the start, like `{"var": ".age"}` | Always reads the item | Looks for an empty key |
+| `{}` as a condition | False | True |
+| `-` and `/` | Take any number of operands | Use the first two |
+| `+` and `*` | Convert like `-` and `/`: `null` is 0, `true` is 1, `"5a"` is not a number | Use `parseFloat`: `null` and `true` are not numbers, `"5a"` is 5 |
+| A single rule that gives a list, like `{"min": {"var": "numbers"}}` | The list is all the operands | The list is the first operand |
+| A list of two items inside the list of `in`, like `{"in": [2, [[1, 3]]]}` | A range | An item |
+| `>` and `>=` with three operands | Between, like `<` and `<=` | Ignore the third |
+| Results that are not a number | An error when the result is JSON | `null` |
+| An empty list compared with itself, like `{"==": [{"var": "l"}, {"var": "l"}]}` with `{"l": []}` | Different, since Go cannot tell empty lists apart | Equal |
+| `substr` and the length of a string | Count Unicode characters | Count UTF-16 units |
+
+> ⚠️ **Warning**: When the outer data and the items have a key with the same name, `{"var": "active"}` inside `filter`, `all`, `some` or `none` reads the **outer** one. Write `{"var": ".active"}` to read the item.
+
 ## Custom Operators (Non-standard)
 
 > ⚠️ **Warning**: These operators are not part of the official JsonLogic specification and may be deprecated in future versions.

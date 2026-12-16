@@ -3,19 +3,23 @@ package jsonlogic
 import (
 	"math"
 	"strings"
+
+	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
 )
 
 func substr(values, data any) any {
-	values = parseValues(values, data)
-	parsed := values.([]any)
+	parsed := operands(values, data)
 
-	runes := []rune(toText(parsed[0]))
+	runes := []rune(javascript.ToString(javascript.At(parsed, 0)))
 	length := len(runes)
 
 	// Same as String.prototype.substr in json-logic-js: a negative start
 	// counts from the end (clamped to 0) and a start past the end gives "".
 	// Bound the floating-point inputs before converting them to indexes.
-	start := math.Trunc(toNumber(parsed[1]))
+	start := float64(0)
+	if len(parsed) > 1 {
+		start = math.Trunc(toNumber(parsed[1]))
+	}
 	if start >= float64(length) {
 		return ""
 	}
@@ -28,14 +32,14 @@ func substr(values, data any) any {
 	}
 
 	to := length
-	if len(parsed) == 3 {
-		n := math.Trunc(toNumber(parsed[2]))
+	if len(parsed) > 2 {
+		n := toNumber(parsed[2])
 		switch {
 		case math.IsNaN(n), n <= -float64(length-from):
 			return ""
 		case n < 0:
 			// a negative length drops that many characters from the end
-			to = length + int(n)
+			to = from + int(float64(length-from)+n)
 		case n < float64(length-from):
 			to = from + int(n)
 		}
@@ -72,11 +76,11 @@ func concat(values, data any) any {
 	return s.String()
 }
 
-// toText converts an operand to a string like toJSString does, but null becomes
+// toText converts an operand to a string like String() does in JavaScript, but null becomes
 // an empty string, like Array.prototype.join does in json-logic-js.
 func toText(value any) string {
 	if value == nil {
 		return ""
 	}
-	return toJSString(value)
+	return javascript.ToString(value)
 }

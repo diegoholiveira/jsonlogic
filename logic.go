@@ -4,8 +4,17 @@ import (
 	"github.com/diegoholiveira/jsonlogic/v3/internal/javascript"
 )
 
+// arguments returns the arguments of an operator that evaluates them itself. A value that
+// is not a list is the only argument.
+func arguments(values any) []any {
+	if list, ok := values.([]any); ok {
+		return list
+	}
+	return []any{values}
+}
+
 func _and(values, data any) any {
-	s := values.([]any)
+	s := arguments(values)
 	if len(s) == 0 {
 		return nil
 	}
@@ -20,7 +29,7 @@ func _and(values, data any) any {
 }
 
 func _or(values, data any) any {
-	s := values.([]any)
+	s := arguments(values)
 	if len(s) == 0 {
 		return nil
 	}
@@ -37,9 +46,7 @@ func _or(values, data any) any {
 // conditional implements "if" and "?:". Only the selected clause is
 // evaluated, and only once.
 func conditional(values, data any) any {
-	values = values.([]any)
-
-	clauses := values.([]any)
+	clauses := arguments(values)
 
 	length := len(clauses)
 
@@ -66,9 +73,10 @@ func conditional(values, data any) any {
 }
 
 func negative(values, data any) any {
-	values = parseValues(values, data)
-	if s, ok := values.([]any); ok && len(s) > 0 {
-		return !javascript.IsTrue(s[0])
+	// Only a list in the rule is a list of operands: one that a rule gives is the operand.
+	if list, ok := values.([]any); ok {
+		operand := javascript.At(parseValues(list, data).([]any), 0)
+		return !javascript.IsTrue(operand)
 	}
-	return !javascript.IsTrue(values)
+	return !javascript.IsTrue(parseValues(values, data))
 }
