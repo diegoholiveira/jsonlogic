@@ -49,6 +49,8 @@ func (v scopedVar) eval(item any) any {
 // Inside the condition of another filter, all, some or none, data is the item around.
 func bindVars(values, data any) any {
 	switch v := values.(type) {
+	case *call:
+		return v.bind(data)
 	case scopedVar:
 		return scopedVar{values: bindVars(v.values, data), scopes: append([]any{data}, v.scopes...)}
 	case []any:
