@@ -114,6 +114,23 @@ func TestGetJsonLogicWithSolvedVarsNoData(t *testing.T) {
 	assert.JSONEq(t, expected, string(output))
 }
 
+func TestGetJsonLogicWithSolvedVarsKeepsTheCharactersOfStrings(t *testing.T) {
+	tests := []struct{ name, value string }{
+		{"backslash before a u", `"C:\\users"`},
+		{"text that looks like an escape", `"\\u0041"`},
+		{"control character", `"\u001b[0m"`},
+		{"characters that HTML escapes", `"a < b && c > d"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			output, err := jsonlogic.GetJsonLogicWithSolvedVars(
+				json.RawMessage(`{"==": [{"var": "value"}, "x"]}`), json.RawMessage(`{"value": `+tt.value+`}`))
+			require.NoError(t, err)
+			assert.Equal(t, `{"==":[`+tt.value+`,"x"]}`, string(output))
+		})
+	}
+}
+
 func TestSolveVarsBackToJsonLogicWithUnicodeChars(t *testing.T) {
 	rule := json.RawMessage(`{">=":[{"var":"value"},10]}`)
 	data := json.RawMessage(`{"value":20}`)

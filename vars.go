@@ -1,6 +1,7 @@
 package jsonlogic
 
 import (
+	"bytes"
 	"encoding/json"
 	"strconv"
 	"strings"
@@ -327,20 +328,18 @@ func solveVarsBackToJsonLogic(rule, data any) (json.RawMessage, error) {
 	return marshalUnescaped(result)
 }
 
+// marshalUnescaped keeps the characters that json.Marshal escapes for HTML, so that >= is not
+// written as \u003e=.
 func marshalUnescaped(result any) (json.RawMessage, error) {
-	resultJson, err := json.Marshal(result)
-	if err != nil {
+	var output bytes.Buffer
+	encoder := json.NewEncoder(&output)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(result); err != nil {
 		return nil, err
 	}
 
-	// we need to use Unquote due to unicode characters (example \u003e= need to be >=)
-	// used for prettier json.RawMessage
-	resultEscaped, err := strconv.Unquote(strings.ReplaceAll(strconv.Quote(string(resultJson)), `\\u`, `\u`))
-	if err != nil {
-		return nil, err
-	}
-
-	return []byte(resultEscaped), nil
+	// Encode adds a newline that Marshal does not.
+	return bytes.TrimSuffix(output.Bytes(), []byte("\n")), nil
 }
 
 // deepCopyMap returns a recursively deep-copied map[string]any.
