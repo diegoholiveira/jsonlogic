@@ -127,13 +127,16 @@ func solveArguments(operator string, arguments, data any) any {
 	}
 
 	switch operator {
-	case "filter", "all", "some", "none":
+	case "filter", "map", "reduce", "all", "some", "none":
 		solved := make([]any, len(args))
 		for i, arg := range args {
-			if i == 1 {
-				solved[i] = solveCondition(arg, solved[0], data)
-			} else {
+			switch {
+			case i != 1:
 				solved[i] = solveVars(arg, data)
+			case operator == "map" || operator == "reduce":
+				solved[i] = arg // its vars never read the outer data
+			default:
+				solved[i] = solveCondition(arg, solved[0], data)
 			}
 		}
 		return solved

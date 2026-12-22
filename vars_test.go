@@ -291,3 +291,50 @@ func TestSolvedVarsOfAConditionKeepTheVarsOfTheItems(t *testing.T) {
 		})
 	}
 }
+
+func TestSolvedVarsOfMapAndReduceKeepTheVarsOfTheItems(t *testing.T) {
+	tests := []struct{ name, rule, data, want string }{
+		{
+			"map, an item has it", `{"map": [{"var": "l"}, {"*": [{"var": "qty"}, 2]}]}`,
+			`{"qty": 9, "l": [{"qty": 1}, {"qty": 2}]}`,
+			`{"map": [[{"qty": 1}, {"qty": 2}], {"*": [{"var": "qty"}, 2]}]}`,
+		},
+		{
+			"map, only the outer data has it", `{"map": [{"var": "l"}, {"var": "x"}]}`,
+			`{"x": 9, "l": [1, 2]}`, `{"map": [[1, 2], {"var": "x"}]}`,
+		},
+		{
+			"map, position in the item", `{"map": [{"var": "0"}, {"var": 0}]}`,
+			`[["a", "b"], 5]`, `{"map": [["a", "b"], {"var": 0}]}`,
+		},
+		{
+			"reduce, current", `{"reduce": [{"var": "l"}, {"+": [{"var": "current"}, {"var": "accumulator"}]}, 0]}`,
+			`{"current": 9, "l": [1, 2]}`,
+			`{"reduce": [[1, 2], {"+": [{"var": "current"}, {"var": "accumulator"}]}, 0]}`,
+		},
+		{
+			"reduce, the initial value is solved", `{"reduce": [{"var": "l"}, {"+": [{"var": "current"}, {"var": "accumulator"}]}, {"var": "accumulator"}]}`,
+			`{"accumulator": 5, "l": [1, 2]}`,
+			`{"reduce": [[1, 2], {"+": [{"var": "current"}, {"var": "accumulator"}]}, 5]}`,
+		},
+		{
+			"inside another operator", `{"in": [{"var": "id"}, {"map": [{"var": "l"}, {"var": "id"}]}]}`,
+			`{"id": 3, "l": [{"id": 1}, {"id": 2}]}`,
+			`{"in": [3, {"map": [[{"id": 1}, {"id": 2}], {"var": "id"}]}]}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			solved, err := jsonlogic.GetJsonLogicWithSolvedVars(json.RawMessage(tt.rule), json.RawMessage(tt.data))
+			require.NoError(t, err)
+			assert.JSONEq(t, tt.want, string(solved))
+
+			// The solved rule gives the same result as the original one.
+			want, err := jsonlogic.ApplyRaw(json.RawMessage(tt.rule), json.RawMessage(tt.data))
+			require.NoError(t, err)
+			got, err := jsonlogic.ApplyRaw(solved, json.RawMessage(tt.data))
+			require.NoError(t, err)
+			assert.JSONEq(t, string(want), string(got))
+		})
+	}
+}
